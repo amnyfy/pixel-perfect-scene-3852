@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Keep InterviewAI frontend-only: use TanStack Start routes, typed client services, and local mock storage so the UI can later connect to FastAPI without introducing a hosted backend.
