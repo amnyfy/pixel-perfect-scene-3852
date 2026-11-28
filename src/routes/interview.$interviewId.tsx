@@ -24,6 +24,7 @@ const questions = [
   "What would you like to learn or contribute in your next role?",
   "Is there anything else about your experience you'd like to highlight?",
 ];
+const getQuestion = (index: number) => questions[index % questions.length] ?? "Tell me about a project you worked on recently. What did you learn?";
 
 function LiveInterviewPage() {
   const { interviewId } = Route.useParams();
@@ -124,7 +125,7 @@ function LiveInterviewPage() {
     if (!text) { setNotice("Type an answer before continuing. Audio isn't transcribed in this demo."); return; }
     if (status === "recording") { recorderRef.current?.stop(); streamRef.current?.getTracks().forEach((track) => track.stop()); setStatus("waiting"); }
     setNotice(""); setStatus("processing");
-    const questionText = questions[questionIndex % questions.length];
+    const questionText = getQuestion(questionIndex);
     const timestamp = new Date().toISOString();
     const nextMessages: InterviewMessage[] = [...messages,
       { id: `${interviewId}-question-${questionIndex + 1}`, speaker: "interviewer", text: questionText, createdAt: timestamp },
@@ -145,14 +146,14 @@ function LiveInterviewPage() {
     setNotice("Question repeated in the practice view.");
     if (!isMuted && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
       window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(questions[questionIndex % questions.length]));
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(getQuestion(questionIndex)));
     }
   };
 
   if (!interview && interviews.length === 0) return <AppShell title="Interview"><div className="mx-auto max-w-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Preparing your practice session…</div></AppShell>;
   if (!interview) return <AppShell title="Interview"><div className="mx-auto max-w-xl border border-border bg-card p-8 text-center"><h1 className="text-lg font-semibold">Session not found</h1><Button asChild className="mt-4"><Link to="/interviews">Back to interviews</Link></Button></div></AppShell>;
 
-  const currentQuestion = questions[questionIndex % questions.length];
+  const currentQuestion = getQuestion(questionIndex);
   const minutes = Math.floor(remainingSeconds / 60).toString().padStart(2, "0");
   const seconds = (remainingSeconds % 60).toString().padStart(2, "0");
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, FileText, Info, Sparkles, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -28,18 +29,19 @@ const schema = z.object({
   role: z.string().min(1, "Choose a job role."),
   type: z.enum(["Technical", "HR", "Behavioral", "Mixed"]),
   difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]),
-  duration: z.coerce.number().refine((value) => durations.includes(value), "Choose a session duration."),
+  duration: z.string().refine((value) => durations.includes(Number(value)), "Choose a session duration.").transform((value) => Number(value)),
   date: z.string().min(1, "Choose a preferred date.").refine((value) => value >= new Date().toISOString().slice(0, 10), "Choose today or a future date."),
   time: z.string().min(1, "Choose a time slot."),
   topics: z.string().max(400, "Keep notes under 400 characters."),
 });
-type ScheduleValues = z.infer<typeof schema>;
+type ScheduleInput = z.input<typeof schema>;
+type ScheduleValues = z.output<typeof schema>;
 
 function SchedulePage() {
   const navigate = useNavigate();
   const [resumeName, setResumeName] = useState("");
   const [scheduledId, setScheduledId] = useState("");
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<ScheduleValues>({ resolver: zodResolver(schema), defaultValues: { role: "Frontend Developer", type: "Technical", difficulty: "Intermediate", duration: 20, date: "", time: "", topics: "" } });
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<ScheduleInput, unknown, ScheduleValues>({ resolver: zodResolver(schema), defaultValues: { role: "Frontend Developer", type: "Technical", difficulty: "Intermediate", duration: "20", date: "", time: "", topics: "" } });
   const selected = watch();
 
   const onSubmit = async (values: ScheduleValues) => {
@@ -61,16 +63,16 @@ function SchedulePage() {
           <section className="border border-border bg-card">
             <div className="border-b border-border px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-md bg-primary/10 text-primary"><Sparkles className="size-4" /></span><div><h2 className="text-sm font-semibold">Interview setup</h2><p className="mt-1 text-xs text-muted-foreground">Tailor the conversation to the opportunity you're preparing for.</p></div></div></div>
             <div className="grid gap-5 p-5 sm:grid-cols-2">
-              <Field label="Job role" error={errors.role?.message}><select id="role" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("role")}>{roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></Field>
-              <Field label="Interview type" error={errors.type?.message}><select id="type" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("type")}>{types.map((type) => <option key={type}>{type}</option>)}</select></Field>
-              <Field label="Difficulty" error={errors.difficulty?.message}><select id="difficulty" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("difficulty")}>{difficulties.map((difficulty) => <option key={difficulty}>{difficulty}</option>)}</select></Field>
-              <Field label="Duration" error={errors.duration?.message}><select id="duration" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("duration")}>{durations.map((duration) => <option key={duration} value={duration}>{duration} minutes</option>)}</select></Field>
+              <Field id="role" label="Job role" error={errors.role?.message}><select id="role" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("role")}>{roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></Field>
+              <Field id="type" label="Interview type" error={errors.type?.message}><select id="type" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("type")}>{types.map((type) => <option key={type}>{type}</option>)}</select></Field>
+              <Field id="difficulty" label="Difficulty" error={errors.difficulty?.message}><select id="difficulty" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("difficulty")}>{difficulties.map((difficulty) => <option key={difficulty}>{difficulty}</option>)}</select></Field>
+              <Field id="duration" label="Duration" error={errors.duration?.message}><select id="duration" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("duration")}>{durations.map((duration) => <option key={duration} value={duration}>{duration} minutes</option>)}</select></Field>
             </div>
           </section>
 
           <section className="border border-border bg-card">
             <div className="border-b border-border px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-md bg-accent text-accent-foreground"><CalendarDays className="size-4" /></span><div><h2 className="text-sm font-semibold">Date and time</h2><p className="mt-1 text-xs text-muted-foreground">Pick a time when you can focus without rushing.</p></div></div></div>
-            <div className="grid gap-5 p-5 sm:grid-cols-2"><Field label="Preferred date" error={errors.date?.message}><Input id="date" type="date" min={new Date().toISOString().slice(0, 10)} {...register("date")} /></Field><Field label="Available time slot" error={errors.time?.message}><select id="time" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("time")}><option value="">Select a time</option>{times.map((slot) => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select></Field></div>
+            <div className="grid gap-5 p-5 sm:grid-cols-2"><Field id="date" label="Preferred date" error={errors.date?.message}><Input id="date" type="date" min={new Date().toISOString().slice(0, 10)} {...register("date")} /></Field><Field id="time" label="Available time slot" error={errors.time?.message}><select id="time" className="h-10 w-full border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" {...register("time")}><option value="">Select a time</option>{times.map((slot) => <option key={slot.value} value={slot.value}>{slot.label}</option>)}</select></Field></div>
           </section>
 
           <section className="border border-border bg-card">
@@ -89,8 +91,7 @@ function SchedulePage() {
   </AppShell>;
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+function Field({ id, label, error, children }: { id: string; label: string; error: string | undefined; children: ReactNode }) {
   return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{children}{error && <p role="alert" className="text-xs text-destructive">{error}</p>}</div>;
 }
 

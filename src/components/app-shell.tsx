@@ -14,7 +14,7 @@ const candidateNavigation = [
   { label: "Schedule interview", to: "/schedule", icon: CalendarDays },
   { label: "My interviews", to: "/interviews", icon: BriefcaseBusiness },
   { label: "Interview history", to: "/history", icon: ClipboardList },
-  { label: "Performance reports", to: "/reports/int-1041", icon: ChartNoAxesCombined },
+  { label: "Performance reports", to: "/history", icon: ChartNoAxesCombined },
   { label: "Profile", to: "/profile", icon: CircleUserRound },
   { label: "Settings", to: "/settings", icon: Settings },
 ] as const;
@@ -52,10 +52,7 @@ export function AppShell({ children, title, description, action, admin = false }
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
   const { user, logout } = useAuth();
   const navigation = admin
-    ? [
-        { label: "Overview", to: "/admin", icon: LayoutDashboard },
-        { label: "Candidate view", to: "/dashboard", icon: ArrowLeft },
-      ] as const
+    ? [{ label: "Candidate view", to: "/dashboard", icon: ArrowLeft }] as const
     : candidateNavigation;
 
   const sidebar = (
@@ -74,7 +71,7 @@ export function AppShell({ children, title, description, action, admin = false }
         {(!collapsed || mobileOpen) && <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Workspace</p>}
         <nav aria-label="Main navigation" className="space-y-1">
           {navigation.map(({ label, to, icon: Icon }) => {
-            const active = currentPath === to || (to === "/reports/int-1041" && currentPath.startsWith("/reports/"));
+            const active = currentPath === to || (to === "/history" && currentPath.startsWith("/reports/"));
             return (
               <Link key={label} to={to} onClick={() => setMobileOpen(false)} title={collapsed && !mobileOpen ? label : undefined} className={cn("flex h-10 items-center gap-3 rounded-md px-3 text-[13px] font-medium transition-colors", active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground", collapsed && !mobileOpen && "justify-center px-0")}>
                 <Icon className="size-[17px] shrink-0" />

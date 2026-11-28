@@ -47,7 +47,7 @@ function DashboardPage() {
       <section className="border border-border bg-card">
         <div className="border-b border-border px-5 py-4"><h2 className="text-sm font-semibold">Skills at a glance</h2><p className="mt-1 text-xs text-muted-foreground">From your latest sample report</p></div>
         <div className="space-y-5 p-5">{skillData.map((skill) => <div key={skill.name}><div className="mb-2 flex items-center justify-between text-xs"><span className="font-medium">{skill.name}</span><span className="text-muted-foreground">{skill.score}/100</span></div><Progress value={skill.score} className="h-1.5" /></div>)}</div>
-        <div className="border-t border-border px-5 py-3"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 px-0 text-primary"><Link to="/reports/int-1041">View latest report<ArrowRight className="size-3.5" /></Link></Button></div>
+        <div className="border-t border-border px-5 py-3"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 px-0 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: "int-1041" }}>View latest report<ArrowRight className="size-3.5" /></Link></Button></div>
       </section>
     </div>
 
