@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useInterviews } from "@/hooks/use-interviews";
 import { formatDateTime, statusLabel, statusTone } from "@/lib/format";
 import { routeMeta } from "@/lib/route-meta";
-import { interviewService } from "@/services/mock-store";
+import { interviewService } from "@/services/interview-service";
 import type { Interview, InterviewStatus } from "@/types/interview-ai";
 
 export const Route = createFileRoute("/interviews")({
@@ -31,6 +31,8 @@ function InterviewsPage() {
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const filtered = useMemo(() => interviews.filter((interview) => {
     const matchesStatus = filter === "all" || interview.status === filter;
@@ -38,22 +40,82 @@ function InterviewsPage() {
     return matchesStatus && matchesQuery;
   }).sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)), [interviews, filter, query]);
 
+  const localDate = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
   const openReschedule = (interview: Interview) => {
+    const date = new Date(interview.scheduledAt);
     setEditing(interview);
-    setNewDate(interview.scheduledAt.slice(0, 10));
-    setNewTime(interview.scheduledAt.slice(11, 16));
+    setError("");
+    setNotice("");
+    setNewDate(localDate(date));
+    setNewTime(
+      `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+    );
   };
-  const confirmReschedule = () => {
-    if (!editing || !newDate || !newTime) return;
+
+  const confirmReschedule = async () => {
+    if (!editing || !newDate || !newTime || busy) return;
+
+    setError("");
+    setNotice("");
+
     const nextAt = new Date(`${newDate}T${newTime}:00`);
-    if (nextAt.getTime() <= Date.now()) { setNotice("Choose a future date and time to reschedule."); return; }
-    interviewService.update(editing.id, { scheduledAt: nextAt.toISOString() });
-    setEditing(null); setNotice("Your practice session has been rescheduled.");
+
+    if (
+      !Number.isFinite(nextAt.getTime()) ||
+      nextAt.getTime() <= Date.now()
+    ) {
+      setError("Choose a future date and time.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await interviewService.reschedule(
+        editing.id,
+        nextAt.toISOString()
+      );
+
+      setEditing(null);
+      setNotice("Your practice session has been rescheduled.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to reschedule the interview."
+      );
+    } finally {
+      setBusy(false);
+    }
   };
-  const confirmCancel = () => {
-    if (!cancelId) return;
-    interviewService.cancel(cancelId);
-    setCancelId(""); setNotice("The practice session was cancelled.");
+
+  const confirmCancel = async () => {
+    if (!cancelId || busy) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      await interviewService.cancel(cancelId);
+
+      setCancelId("");
+      setNotice("The practice session was cancelled.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel the interview."
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return <AppShell title="My interviews" description="Manage your upcoming and completed practice sessions">
@@ -64,15 +126,21 @@ function InterviewsPage() {
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter interviews">{filters.map((item) => <Button key={item.value} role="tab" aria-selected={filter === item.value} variant={filter === item.value ? "secondary" : "ghost"} size="sm" className="h-8 px-3 text-xs" onClick={() => setFilter(item.value)}>{item.label}<span className="ml-1 text-[10px] text-muted-foreground">{item.value === "all" ? interviews.length : interviews.filter((interview) => interview.status === item.value).length}</span></Button>)}</div>
         <div className="relative w-full sm:max-w-[260px]"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by role or type" className="pl-9" aria-label="Search interviews" /></div>
       </div>
-      {filtered.length === 0 ? <div className="px-5 py-14 text-center"><CalendarClock className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-3 text-sm font-semibold">No interviews found</h2><p className="mt-1 text-xs text-muted-foreground">Try a different search or schedule a new practice session.</p><Button asChild size="sm" className="mt-4"><Link to="/schedule">Schedule interview</Link></Button></div> : <div className="divide-y divide-border">{filtered.map((interview) => <InterviewRow key={interview.id} interview={interview} onReschedule={() => openReschedule(interview)} onCancel={() => setCancelId(interview.id)} />)}</div>}
+      {filtered.length === 0 ? <div className="px-5 py-14 text-center"><CalendarClock className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-3 text-sm font-semibold">No interviews found</h2><p className="mt-1 text-xs text-muted-foreground">Try a different search or schedule a new practice session.</p><Button asChild size="sm" className="mt-4"><Link to="/schedule">Schedule interview</Link></Button></div> : <div className="divide-y divide-border">{filtered.map((interview) => <InterviewRow key={interview.id} interview={interview} onReschedule={() => openReschedule(interview)} onCancel={() => {
+      setError("");
+      setNotice("");
+      setCancelId(interview.id);
+    }} />)}</div>}
     </section>
-    <p className="mt-3 text-[11px] text-muted-foreground">Sessions and changes are stored locally in this browser for demonstration purposes.</p>
+    <p className="mt-3 text-[11px] text-muted-foreground">Your interviews and schedule changes are saved securely to your account.</p>
 
-    <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-      <DialogContent><DialogHeader><DialogTitle>Reschedule practice</DialogTitle><DialogDescription>Choose a new time for {editing?.role ?? "your session"}.</DialogDescription></DialogHeader><div className="grid gap-4 py-2 sm:grid-cols-2"><div className="space-y-1.5"><label htmlFor="reschedule-date" className="text-sm font-medium">New date</label><Input id="reschedule-date" type="date" min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(event) => setNewDate(event.target.value)} /></div><div className="space-y-1.5"><label htmlFor="reschedule-time" className="text-sm font-medium">New time</label><Input id="reschedule-time" type="time" value={newTime} onChange={(event) => setNewTime(event.target.value)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Keep current time</Button><Button onClick={confirmReschedule} disabled={!newDate || !newTime}>Save new time</Button></DialogFooter></DialogContent>
+    <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open && !busy) { setEditing(null); setError(""); } }}>
+      <DialogContent><DialogHeader><DialogTitle>Reschedule practice</DialogTitle><DialogDescription>Choose a new time for {editing?.role ?? "your session"}.</DialogDescription></DialogHeader><div className="grid gap-4 py-2 sm:grid-cols-2"><div className="space-y-1.5"><label htmlFor="reschedule-date" className="text-sm font-medium">New date</label><Input id="reschedule-date" type="date" min={localDate(new Date())} value={newDate} onChange={(event) => setNewDate(event.target.value)} /></div><div className="space-y-1.5"><label htmlFor="reschedule-time" className="text-sm font-medium">New time</label><Input id="reschedule-time" type="time" value={newTime} onChange={(event) => setNewTime(event.target.value)} /></div></div>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>Keep current time</Button><Button onClick={confirmReschedule} disabled={busy || !newDate || !newTime}>{busy ? "Saving..." : "Save new time"}</Button></DialogFooter></DialogContent>
     </Dialog>
-    <Dialog open={Boolean(cancelId)} onOpenChange={(open) => { if (!open) setCancelId(""); }}>
-      <DialogContent><DialogHeader><DialogTitle>Cancel this practice?</DialogTitle><DialogDescription>This session will stay in your history with a cancelled status.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setCancelId("")}>Keep session</Button><Button variant="destructive" onClick={confirmCancel}>Cancel interview</Button></DialogFooter></DialogContent>
+    <Dialog open={Boolean(cancelId)} onOpenChange={(open) => { if (!open && !busy) { setCancelId(""); setError(""); } }}>
+      <DialogContent><DialogHeader><DialogTitle>Cancel this practice?</DialogTitle><DialogDescription>This session will stay in your history with a cancelled status.</DialogDescription></DialogHeader>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setCancelId(""); setError(""); }}>Keep session</Button><Button variant="destructive" onClick={confirmCancel} disabled={busy}>{busy ? "Cancelling..." : "Cancel interview"}</Button></DialogFooter></DialogContent>
     </Dialog>
   </AppShell>;
 }

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { interviewService } from "@/services/mock-store";
+import { interviewService } from "@/services/interview-service";
 import { routeMeta } from "@/lib/route-meta";
 import type { Difficulty, InterviewType } from "@/types/interview-ai";
 
@@ -39,23 +39,38 @@ function SchedulePage() {
   const navigate = useNavigate();
   const [resumeName, setResumeName] = useState("");
   const [scheduledId, setScheduledId] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<z.input<typeof schema>, any, ScheduleValues>({ resolver: zodResolver(schema), defaultValues: { role: "Frontend Developer", type: "Technical", difficulty: "Intermediate", duration: 20, date: "", time: "", topics: "" } });
   const selected = watch();
 
   const onSubmit = async (values: ScheduleValues) => {
+    setSubmitError("");
+    try {
     const scheduledAt = new Date(`${values.date}T${values.time}:00`).toISOString();
-    const created = interviewService.create({ role: values.role, type: values.type, difficulty: values.difficulty, duration: values.duration, scheduledAt, topics: values.topics.trim(), ...(resumeName ? { resumeName } : {}) });
+    const created = await interviewService.create({ role: values.role, type: values.type, difficulty: values.difficulty, duration: values.duration, scheduledAt, topics: values.topics.trim(), ...(resumeName ? { resumeName } : {}) });
     setScheduledId(created.id);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Unable to schedule interview."
+      );
+    }
   };
 
   const dateLabel = selected.date ? new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date(`${selected.date}T12:00:00`)) : "Choose a date";
   const timeLabel = times.find((slot) => slot.value === selected.time)?.label ?? "Choose a time";
 
-  if (scheduledId) return <AppShell title="Schedule interview"><section className="mx-auto max-w-xl border border-border bg-card p-7 text-center sm:p-10"><span className="mx-auto grid size-14 place-items-center rounded-full bg-success/10 text-success"><CheckCircle2 className="size-7" /></span><p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-success">Session confirmed</p><h1 className="mt-2 text-2xl font-semibold">Your practice is on the calendar.</h1><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Your interview has been saved in this browser. Find it in your upcoming sessions whenever you're ready.</p><div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row"><Button asChild><Link to="/dashboard">Go to dashboard</Link></Button><Button variant="outline" onClick={() => navigate({ to: "/prep/$interviewId", params: { interviewId: scheduledId } })}>Prepare now<ArrowRight className="ml-2 size-4" /></Button></div></section></AppShell>;
+  if (scheduledId) return <AppShell title="Schedule interview"><section className="mx-auto max-w-xl border border-border bg-card p-7 text-center sm:p-10"><span className="mx-auto grid size-14 place-items-center rounded-full bg-success/10 text-success"><CheckCircle2 className="size-7" /></span><p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-success">Session confirmed</p><h1 className="mt-2 text-2xl font-semibold">Your practice is on the calendar.</h1><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Your interview has been saved to your account. Find it in your upcoming sessions whenever you're ready.</p><div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row"><Button asChild><Link to="/dashboard">Go to dashboard</Link></Button><Button variant="outline" onClick={() => navigate({ to: "/prep/$interviewId", params: { interviewId: scheduledId } })}>Prepare now<ArrowRight className="ml-2 size-4" /></Button></div></section></AppShell>;
 
   return <AppShell title="Schedule interview" description="Set up a practice session that fits your goals">
     <PageTitle title="Schedule an interview" description="Choose your focus and set aside a little time to practice." action={<Button asChild variant="ghost" className="gap-2"><Link to="/dashboard"><ArrowLeft className="size-4" />Back to overview</Link></Button>} />
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      {submitError && (
+        <div role="alert" className="mb-4 border border-destructive/30 p-3 text-sm text-destructive">
+          {submitError}
+        </div>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <section className="border border-border bg-card">
@@ -77,7 +92,7 @@ function SchedulePage() {
             <div className="border-b border-border px-5 py-4"><h2 className="text-sm font-semibold">A little more context <span className="font-normal text-muted-foreground">(optional)</span></h2><p className="mt-1 text-xs text-muted-foreground">Share a resume or topics you'd like to focus on.</p></div>
             <div className="space-y-5 p-5"><div className="space-y-1.5"><Label htmlFor="topics">Topics or instructions</Label><Textarea id="topics" rows={3} maxLength={400} placeholder="For example: accessibility, state management, communicating trade-offs…" {...register("topics")} />{errors.topics && <p className="text-xs text-destructive">{errors.topics.message}</p>}</div><div className="space-y-2"><Label htmlFor="resume">Resume PDF</Label>{resumeName ? <div className="flex items-center justify-between border border-border bg-muted/40 px-3 py-2.5"><span className="flex min-w-0 items-center gap-2 truncate text-xs"><FileText className="size-4 shrink-0 text-primary" />{resumeName}</span><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" onClick={() => setResumeName("")} aria-label="Remove resume"><Trash2 className="size-4" /></Button></div> : <Input id="resume" type="file" accept="application/pdf,.pdf" className="h-auto py-2 text-xs file:mr-3 file:rounded-sm file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-medium" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.type === "application/pdf") setResumeName(file.name); }} />}<p className="text-[11px] text-muted-foreground">Optional · PDF files only · Used as a local demo attachment</p></div></div>
           </section>
-          <div className="flex flex-wrap justify-end gap-2"><Button asChild variant="outline"><Link to="/dashboard">Cancel</Link></Button><Button type="submit" disabled={isSubmitting} className="gap-2">Confirm interview<ArrowRight className="size-4" /></Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button asChild variant="outline"><Link to="/dashboard">Cancel</Link></Button><Button type="submit" disabled={isSubmitting} className="gap-2">{isSubmitting ? "Scheduling..." : "Confirm interview"}<ArrowRight className="size-4" /></Button></div>
         </div>
 
         <aside className="border border-border bg-card xl:sticky xl:top-[88px]">

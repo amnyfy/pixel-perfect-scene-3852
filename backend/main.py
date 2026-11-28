@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from docx import Document
 app = FastAPI(title='InterviewAI local AI prototype')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173','http://127.0.0.1:5173','http://localhost:8080','http://127.0.0.1:8080'], allow_methods=['GET','POST'], allow_headers=['*'])
+app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173','http://127.0.0.1:5173','http://localhost:8080','http://127.0.0.1:8080'], allow_methods=['GET','POST','PUT','PATCH','OPTIONS'], allow_headers=['*'])
 URL=os.getenv('OLLAMA_URL','http://127.0.0.1:11434').rstrip('/')
 MODEL=os.getenv('OLLAMA_MODEL','qwen2.5:1.5b')
 class JD(BaseModel):
@@ -412,3 +412,15 @@ async def report(session: Session):
 # Real authentication router
 from auth import router as auth_router
 app.include_router(auth_router)
+
+# Real interview management router
+
+from interviews import router as interviews_router
+
+app.include_router(interviews_router)
+
+# Persistent interview session router
+
+from interview_sessions import router as sessions_router
+
+app.include_router(sessions_router)

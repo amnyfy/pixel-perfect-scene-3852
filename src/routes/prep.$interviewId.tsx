@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { localAI, type JDAnalysis } from "@/services/local-ai";
+import { sessionService } from "@/services/session-service";
+import { useAuth } from "@/contexts/auth-context";
 
 export const Route = createFileRoute("/prep/$interviewId")({
   component: PreparationPage,
@@ -30,7 +32,57 @@ function PreparationPage() {
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState("");
 
-  const busy = loading || extracting;
+  const { user, ready } = useAuth();
+  const [restoring, setRestoring] = useState(true);
+  const [started, setStarted] = useState(false);
+  const [status, setStatus] = useState("");
+
+  const busy = loading || extracting || restoring;
+
+  useEffect(() => {
+    let active = true;
+
+    setRestoring(true);
+    setJd("");
+    setAnalysis(null);
+    setFileName("");
+    setStarted(false);
+    setStatus("");
+    setError("");
+
+    if (!ready) return;
+
+    if (!user) {
+      setRestoring(false);
+      return;
+    }
+
+    sessionService.get(interviewId)
+      .then((session) => {
+        if (!active) return;
+
+        setJd(session.jd ?? "");
+        setAnalysis(session.analysis);
+        setStarted(Boolean(session.startedAt));
+        setStatus(session.status);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to restore preparation."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setRestoring(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [interviewId, user, ready]);
 
   async function uploadFile(file: File) {
     setError("");
@@ -69,17 +121,14 @@ function PreparationPage() {
     setLoading(true);
 
     try {
-      const result = await localAI.analyzeJD(jd.trim());
-
-      sessionStorage.setItem(
-        `interview-prep:${interviewId}`,
-        JSON.stringify({
-          jd: jd.trim(),
-          analysis: result,
-        })
+      const session = await sessionService.prepare(
+        interviewId,
+        jd.trim()
       );
 
-      setAnalysis(result);
+      setJd(session.jd ?? jd.trim());
+      setAnalysis(session.analysis);
+      setStatus(session.status);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Analysis failed."
@@ -121,7 +170,7 @@ function PreparationPage() {
             <Input
               type="file"
               accept=".pdf,.docx,.txt"
-              disabled={busy}
+              disabled={busy || started || status !== "scheduled"}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void uploadFile(file);
@@ -153,7 +202,7 @@ function PreparationPage() {
               rows={10}
               value={jd}
               maxLength={20000}
-              disabled={busy}
+              disabled={busy || started || status !== "scheduled"}
               placeholder="Paste job title, skills, responsibilities and experience requirements..."
               onChange={(event) => {
                 setJd(event.target.value);
@@ -174,7 +223,12 @@ function PreparationPage() {
 
           <Button
             className="w-full gap-2"
-            disabled={busy || jd.trim().length < 20}
+            disabled={
+              busy ||
+              started ||
+              status !== "scheduled" ||
+              jd.trim().length < 20
+            }
             onClick={analyzeJD}
           >
             {loading ? (

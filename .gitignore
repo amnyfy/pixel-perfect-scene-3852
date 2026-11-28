@@ -40,3 +40,20 @@ __pycache__/
 *.pyc
 *.backup
 node_modules/
+
+# Backend secrets and local environment
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+
+# Database backups
+*.backup
+*.dump
+*.sql.gz
+
+# Local dependencies and system files
+node_modules/
+.DS_Store

@@ -13,7 +13,7 @@ export function AuthLayout({ children, eyebrow, title, description }: { children
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
         <div className="mt-7">{children}</div>
       </div>
-      <p className="text-[11px] text-muted-foreground">InterviewAI is a demonstration project. No real account is created.</p>
+      <p className="text-[11px] text-muted-foreground">InterviewAI is an AI-powered interview practice platform. Your account and interview records are saved in our database.</p>
     </section>
     <aside className="relative hidden flex-col justify-between overflow-hidden border-l border-border bg-muted/60 p-10 lg:flex xl:p-14">
       <div className="relative z-10 max-w-[520px]"><div className="mb-10 inline-flex items-center gap-2 border border-border bg-card px-3 py-1.5 text-xs font-medium"><span className="size-1.5 rounded-full bg-success" />Your private practice space</div><p className="text-[32px] font-semibold leading-[1.25]">Small steps make the next conversation feel more familiar.</p><p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">Practice at your own pace. Your demo workspace keeps interviews, notes, and reports together on this device.</p></div>

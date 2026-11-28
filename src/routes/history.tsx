@@ -20,22 +20,167 @@ function HistoryPage() {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
   const [type, setType] = useState("all");
-  const completed = interviews.filter((item) => item.status === "completed").sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const completed = interviews.filter((item) => item.status === "completed").sort((a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime());
   const roles = [...new Set(completed.map((item) => item.role))];
   const types = [...new Set(completed.map((item) => item.type))];
   const visible = useMemo(() => completed.filter((item) => {
-    const matchesSearch = `${item.role} ${item.type}`.toLowerCase().includes(query.toLowerCase());
-    return matchesSearch && (role === "all" || item.role === role) && (type === "all" || item.type === type);
-  }), [completed, query, role, type]);
-  const chartData = completed.map((item, index) => ({ name: `Session ${completed.length - index}`, score: item.score ?? 0 })).reverse();
-  const average = completed.length ? Math.round(completed.reduce((sum, item) => sum + (item.score ?? 0), 0) / completed.length) : 0;
+    const matchesSearch = `${item.role} ${item.type}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+
+    const date = new Date(item.scheduledAt);
+    const localDate = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    return matchesSearch
+      && (role === "all" || item.role === role)
+      && (type === "all" || item.type === type)
+      && (!fromDate || localDate >= fromDate)
+      && (!toDate || localDate <= toDate);
+  }), [completed, query, role, type, fromDate, toDate]);
+
+  const scored = completed.flatMap((item) =>
+    typeof item.score === "number"
+      && Number.isFinite(item.score)
+      && item.score >= 0
+      && item.score <= 100
+      ? [{ ...item, score: item.score }]
+      : []
+  );
+
+  const average = scored.length
+    ? Math.round(
+        scored.reduce((sum, item) => sum + item.score, 0)
+        / scored.length
+      )
+    : null;
+
+  const best = scored.length
+    ? Math.max(...scored.map((item) => item.score))
+    : null;
+
+  const chartData = [...scored].reverse().map((item, index) => ({
+    name: `Session ${index + 1}`,
+    score: item.score,
+  }));
+
+  const latest = scored[0];
+  const previous = scored[1];
+
+  const direction = !latest || !previous
+    ? "Insufficient data"
+    : latest.score > previous.score
+      ? "Improving"
+      : latest.score < previous.score
+        ? "Declining"
+        : "Stable";
+
+  const cancelled = interviews.filter(
+    (item) => item.status === "cancelled"
+  ).length;
+
+  const completionRate = interviews.length
+    ? Math.round(completed.length / interviews.length * 100)
+    : null;
 
   return <AppShell title="Interview history" description="A record of practice sessions and progress">
     <PageTitle title="Interview history" description="Look back, compare, and find your next learning opportunity." />
-    <div className="mb-6 grid gap-4 sm:grid-cols-3"><HistoryStat label="Completed sessions" value={`${completed.length}`} icon={CalendarDays} /><HistoryStat label="Average score" value={`${average}/100`} icon={BarChart3} /><HistoryStat label="Recent direction" value="Steady progress" icon={TrendingUp} /></div>
-    <section className="mb-6 border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Score comparison</h2><p className="mt-1 text-xs text-muted-foreground">Sample assessment scores across completed sessions</p></div><Badge variant="outline" className="border-info/20 bg-info/5 text-info">Demonstration data</Badge></div><div className="h-[250px] px-3 py-4 sm:px-5"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData} margin={{ top: 8, right: 12, left: -15, bottom: 0 }}><CartesianGrid stroke="var(--border)" strokeDasharray="4 4" vertical={false} /><XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><Tooltip contentStyle={{ border: "1px solid var(--border)", borderRadius: 6, background: "var(--card)", color: "var(--foreground)", fontSize: 12 }} formatter={(value) => [`${value}/100`, "Score"]} /><Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 4, fill: "var(--primary)", stroke: "var(--card)", strokeWidth: 2 }} /></LineChart></ResponsiveContainer></div></section>
+    <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <HistoryStat
+        label="Total interviews"
+        value={`${interviews.length}`}
+        icon={CalendarDays}
+      />
+      <HistoryStat
+        label="Completed sessions"
+        value={`${completed.length}`}
+        icon={CalendarDays}
+      />
+      <HistoryStat
+        label="Average score"
+        value={average === null ? "—" : `${average}/100`}
+        icon={BarChart3}
+      />
+      <HistoryStat
+        label="Best score"
+        value={best === null ? "—" : `${best}/100`}
+        icon={BarChart3}
+      />
+      <HistoryStat
+        label="Cancelled interviews"
+        value={`${cancelled}`}
+        icon={CalendarDays}
+      />
+      <HistoryStat
+        label="Completion rate"
+        value={completionRate === null ? "—" : `${completionRate}%`}
+        icon={TrendingUp}
+      />
+    </div>
+
+    <div className="mb-6">
+      <HistoryStat
+        label="Recent direction (last two scored sessions)"
+        value={direction}
+        icon={TrendingUp}
+      />
+    </div>
+
+    <section className="mb-6 border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Score comparison</h2><p className="mt-1 text-xs text-muted-foreground">Saved assessment scores across completed sessions</p></div><Badge variant="outline">Saved assessments</Badge></div><div className="h-[250px] px-3 py-4 sm:px-5">{chartData.length === 0 ? (
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        Complete an interview to see your assessment scores.
+      </div>
+    ) : (
+      <ResponsiveContainer width="100%" height="100%"><LineChart data={chartData} margin={{ top: 8, right: 12, left: -15, bottom: 0 }}><CartesianGrid stroke="var(--border)" strokeDasharray="4 4" vertical={false} /><XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><Tooltip contentStyle={{ border: "1px solid var(--border)", borderRadius: 6, background: "var(--card)", color: "var(--foreground)", fontSize: 12 }} formatter={(value) => [`${value}/100`, "Score"]} /><Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 4, fill: "var(--primary)", stroke: "var(--card)", strokeWidth: 2 }} /></LineChart></ResponsiveContainer>)}</div></section>
     <section className="border border-border bg-card"><div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="text-sm font-semibold">Completed interviews</h2><p className="mt-1 text-xs text-muted-foreground">Filter by role, type, or date range</p></div><div className="flex flex-col gap-2 sm:flex-row"><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search history" className="pl-9 sm:w-[180px]" aria-label="Search interview history" /></div><select value={role} onChange={(event) => setRole(event.target.value)} className="h-10 border border-input bg-background px-3 text-sm"><option value="all">All roles</option>{roles.map((item) => <option key={item}>{item}</option>)}</select><select value={type} onChange={(event) => setType(event.target.value)} className="h-10 border border-input bg-background px-3 text-sm"><option value="all">All types</option>{types.map((item) => <option key={item}>{item}</option>)}</select></div></div>
-      {visible.length === 0 ? <div className="px-5 py-12 text-center text-sm text-muted-foreground">No completed sessions match those filters.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{item.score ?? "—"}<span className="font-normal text-muted-foreground">/100</span></td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table></div>}
+      <div className="flex flex-wrap items-end gap-3 border-b border-border p-4 sm:px-5">
+      <label className="space-y-1 text-xs text-muted-foreground">
+        <span>From date</span>
+        <Input
+          type="date"
+          value={fromDate}
+          onChange={(event) => setFromDate(event.target.value)}
+        />
+      </label>
+      <label className="space-y-1 text-xs text-muted-foreground">
+        <span>To date</span>
+        <Input
+          type="date"
+          value={toDate}
+          onChange={(event) => setToDate(event.target.value)}
+        />
+      </label>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setQuery("");
+          setRole("all");
+          setType("all");
+          setFromDate("");
+          setToDate("");
+        }}
+      >
+        Clear filters
+      </Button>
+    </div>
+
+    {fromDate && toDate && fromDate > toDate && (
+      <p role="alert" className="p-4 text-sm text-destructive">
+        The end date must not be earlier than the start date.
+      </p>
+    )}
+
+    {visible.length === 0 ? <div className="px-5 py-12 text-center text-sm text-muted-foreground">{completed.length === 0
+      ? "No completed interviews yet. Complete your first AI interview to view your history."
+      : "No completed sessions match those filters."}</div> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{typeof item.score === "number"
+      ? `${item.score}/100`
+      : "—"}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table></div>}
     </section>
   </AppShell>;
 }

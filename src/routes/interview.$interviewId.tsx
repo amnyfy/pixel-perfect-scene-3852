@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+
 import {
   Bot,
   Loader2,
@@ -14,175 +15,173 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 
 import {
-  localAI,
-  type JDAnalysis,
-  type InterviewTurn,
-  type InterviewReport,
-} from "@/services/local-ai";
-
-import {
-  interviewService,
   sessionService,
-} from "@/services/mock-store";
+  type InterviewSession,
+} from "@/services/session-service";
 
-import type { InterviewMessage } from "@/types/interview-ai";
+import { useAuth } from "@/contexts/auth-context";
 
 export const Route = createFileRoute("/interview/$interviewId")({
   component: InterviewPage,
 });
 
-const TOTAL_QUESTIONS = 5;
-
-interface Preparation {
-  jd: string;
-  analysis: JDAnalysis;
-}
-
 function InterviewPage() {
   const { interviewId } = Route.useParams();
+  const { user, ready } = useAuth();
 
-  const [prep, setPrep] = useState<Preparation | null>(null);
-  const [ready, setReady] = useState(false);
-  const [history, setHistory] = useState<InterviewTurn[]>([]);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [session, setSession] =
+    useState<InterviewSession | null>(null);
+
+  const [restoring, setRestoring] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
-  const [report, setReport] = useState<InterviewReport | null>(null);
-  const [finished, setFinished] = useState(false);
+  const [reload, setReload] = useState(0);
 
   const lock = useRef(false);
+  const generation = useRef(0);
 
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(
-        `interview-prep:${interviewId}`
-      );
+    const current = ++generation.current;
 
-      setPrep(saved ? JSON.parse(saved) : null);
-    } catch {
-      setPrep(null);
-    } finally {
-      setReady(true);
-    }
-  }, [interviewId]);
-
-  function saveTranscript(turns: InterviewTurn[]) {
-    const messages: InterviewMessage[] = turns.flatMap(
-      (turn, index) => [
-        {
-          id: `question-${index}`,
-          speaker: "interviewer" as const,
-          text: turn.question,
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: `answer-${index}`,
-          speaker: "candidate" as const,
-          text: turn.answer,
-          createdAt: new Date().toISOString(),
-        },
-      ]
-    );
-
-    sessionService.save(interviewId, messages);
-  }
-
-  async function nextQuestion(turns: InterviewTurn[]) {
-    if (!prep || lock.current) return;
-
-    lock.current = true;
-    setLoading(true);
+    lock.current = false;
+    setSession(null);
+    setAnswer("");
     setError("");
+    setLoading(false);
+    setRestoring(true);
 
-    try {
-      const result = await localAI.generateQuestion(
-        prep.jd,
-        turns
-      );
+    if (!ready) return;
 
-      if (!result.question?.trim()) {
-        throw new Error("AI returned an empty question.");
-      }
-
-      setQuestion(result.question);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Question generation failed."
-      );
-    } finally {
-      setLoading(false);
-      lock.current = false;
+    if (!user) {
+      setRestoring(false);
+      return;
     }
-  }
 
-  async function finishInterview(turns: InterviewTurn[]) {
-    if (!prep || lock.current || turns.length === 0) return;
-
-    lock.current = true;
-    setFinished(true);
-    setLoading(true);
-    setError("");
-
-    try {
-      const result = await localAI.generateReport(
-        prep.jd,
-        turns
-      );
-
-      localStorage.setItem(
-        `interview-report:${interviewId}`,
-        JSON.stringify(result)
-      );
-
-      saveTranscript(turns);
-
-      interviewService.update(interviewId, {
-        status: "completed",
-        score: result.score,
-        questionsAnswered: turns.length,
+    sessionService.get(interviewId)
+      .then((result) => {
+        if (generation.current === current) {
+          setSession(result);
+        }
+      })
+      .catch((err) => {
+        if (generation.current === current) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to restore interview."
+          );
+        }
+      })
+      .finally(() => {
+        if (generation.current === current) {
+          setRestoring(false);
+        }
       });
 
-      setReport(result);
+    return () => {
+      generation.current++;
+    };
+  }, [interviewId, user, ready, reload]);
+
+  const latest = session?.messages.at(-1);
+
+  const currentQuestion =
+    latest?.speaker === "interviewer"
+      ? latest
+      : null;
+
+  const answered = session?.questionsAnswered ?? 0;
+  const total = session?.totalQuestions ?? 5;
+
+  const progress = Math.min(
+    100,
+    (answered / total) * 100
+  );
+
+  const completed = session?.status === "completed";
+
+  async function runAction(
+    action: () => Promise<InterviewSession>,
+    clearAnswer = false
+  ) {
+    if (lock.current) return;
+
+    const current = generation.current;
+
+    lock.current = true;
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await action();
+
+      if (generation.current !== current) return;
+
+      setSession(result);
+
+      if (clearAnswer) {
+        setAnswer("");
+      }
     } catch (err) {
+      if (generation.current !== current) return;
+
       setError(
         err instanceof Error
           ? err.message
-          : "Report generation failed."
+          : "Interview request failed."
       );
+
+      // Recover if the server saved data but
+      // the browser did not receive the response.
+      try {
+        const restored =
+          await sessionService.get(interviewId);
+
+        if (generation.current === current) {
+          setSession(restored);
+
+          if (
+            clearAnswer &&
+            restored.questionsAnswered > answered
+          ) {
+            setAnswer("");
+          }
+        }
+      } catch {
+        // Preserve the original error and draft.
+      }
     } finally {
-      setLoading(false);
-      lock.current = false;
+      if (generation.current === current) {
+        lock.current = false;
+        setLoading(false);
+      }
     }
+  }
+
+  async function startInterview() {
+    await runAction(
+      () => sessionService.start(interviewId)
+    );
   }
 
   async function submitAnswer() {
-    if (
-      !question ||
-      !answer.trim() ||
-      lock.current ||
-      finished
-    ) return;
+    if (!currentQuestion || !answer.trim()) return;
 
-    const updated = [
-      ...history,
-      {
-        question,
-        answer: answer.trim(),
-      },
-    ];
+    await runAction(
+      () => sessionService.answer(
+        interviewId,
+        currentQuestion.id,
+        answer.trim()
+      ),
+      true
+    );
+  }
 
-    setHistory(updated);
-    setAnswer("");
-    setQuestion("");
-
-    if (updated.length >= TOTAL_QUESTIONS) {
-      await finishInterview(updated);
-    } else {
-      await nextQuestion(updated);
-    }
+  async function finishInterview() {
+    await runAction(
+      () => sessionService.complete(interviewId)
+    );
   }
 
   return (
@@ -193,16 +192,136 @@ function InterviewPage() {
       />
 
       <div className="mx-auto max-w-4xl space-y-6">
-        {!ready ? (
-          <p>Loading interview...</p>
-        ) : !prep ? (
+
+        {error && (
+          <div
+            role="alert"
+            className="space-y-3 border border-destructive/30 p-4 text-sm text-destructive"
+          >
+            <p>{error}</p>
+
+            <Button
+              variant="outline"
+              disabled={loading}
+              onClick={() => setReload((n) => n + 1)}
+            >
+              Reload saved session
+            </Button>
+          </div>
+        )}
+
+        {restoring ? (
+          <section className="flex items-center justify-center gap-3 border border-border p-8">
+            <Loader2 className="size-5 animate-spin" />
+            Loading saved interview...
+          </section>
+        ) : !session ? (
+          <section className="space-y-4 border border-border bg-card p-6">
+            <p>Unable to load this interview.</p>
+
+            <Button asChild>
+              <Link to="/interviews">
+                Back to interviews
+              </Link>
+            </Button>
+          </section>
+        ) : completed && session.report ? (
+          <section className="space-y-6 border border-border bg-card p-6">
+
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              <CheckCircle2 className="size-6 text-success" />
+              Interview completed
+            </h2>
+
+            <div className="border border-border bg-muted/30 p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                AI assessment score
+              </p>
+
+              <p className="mt-2 text-5xl font-bold text-primary">
+                {session.report.score}/100
+              </p>
+
+              <p className="mt-3 text-xs text-muted-foreground">
+                Preliminary AI feedback, not a hiring decision.
+              </p>
+            </div>
+
+            {[
+              {
+                title: "Strengths",
+                items: session.report.strengths,
+              },
+              {
+                title: "Areas for improvement",
+                items: session.report.improvements,
+              },
+              {
+                title: "Skills not assessed",
+                items: session.report.not_assessed,
+              },
+            ].map((section) => (
+              <div key={section.title}>
+                <h3 className="mb-2 font-semibold">
+                  {section.title}
+                </h3>
+
+                {section.items.length ? (
+                  <ul className="list-disc space-y-2 pl-5 text-sm">
+                    {section.items.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    None reported.
+                  </p>
+                )}
+              </div>
+            ))}
+
+            <p className="text-sm text-success">
+              Your interview and assessment are saved to your account.
+            </p>
+
+            <Button asChild className="w-full">
+              <Link
+                to="/reports/$interviewId"
+                params={{ interviewId }}
+              >
+                View assessment report
+              </Link>
+            </Button>
+
+            <Button
+              asChild
+              variant="outline"
+              className="w-full"
+            >
+              <Link to="/dashboard">
+                Return to dashboard
+              </Link>
+            </Button>
+
+          </section>
+        ) : session.status !== "scheduled" ? (
+          <section className="space-y-4 border border-border bg-card p-6">
+            <p>This interview is {session.status}.</p>
+
+            <Button asChild>
+              <Link to="/interviews">
+                Back to interviews
+              </Link>
+            </Button>
+          </section>
+        ) : !session.jd ? (
           <section className="space-y-4 border border-border bg-card p-6">
             <h2 className="font-semibold">
               Job description required
             </h2>
 
             <p className="text-sm text-muted-foreground">
-              Analyze a job description before starting.
+              Prepare your job description before starting.
             </p>
 
             <Button asChild>
@@ -217,205 +336,166 @@ function InterviewPage() {
         ) : (
           <>
             <section className="space-y-4 border border-border bg-card p-6">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    Interview role
-                  </p>
-                  <h2 className="font-semibold">
-                    {prep.analysis.role}
-                  </h2>
-                </div>
 
-                <span className="text-sm">
-                  {history.length}/{TOTAL_QUESTIONS} answered
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">
+                  Interview progress
+                </h2>
+
+                <span className="text-sm text-muted-foreground">
+                  {answered} / {total} answered
                 </span>
               </div>
 
-              <Progress
-                value={
-                  (history.length / TOTAL_QUESTIONS) * 100
-                }
-              />
+              <Progress value={progress} />
+
+              <p className="text-xs text-muted-foreground">
+                Your submitted answers are saved automatically.
+              </p>
             </section>
 
-            {!finished && (
-              <section className="space-y-5 border border-border bg-card p-6">
-                <div className="flex flex-col items-center gap-3 py-4">
-                  <div className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Bot className="size-10" />
-                  </div>
+            {!session.startedAt ? (
+              <section className="space-y-4 border border-border bg-card p-6">
 
-                  <h2 className="font-semibold">
-                    AI Interviewer
-                  </h2>
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <Bot className="size-6 text-primary" />
+                  Ready to begin?
+                </h2>
 
-                  <p className="text-sm text-muted-foreground">
-                    Powered by local Ollama
-                  </p>
-                </div>
-
-                {loading && (
-                  <div role="status" className="flex items-center justify-center gap-2 p-4 text-sm">
-                    <Loader2 className="size-5 animate-spin" />
-                    AI is preparing your question...
-                  </div>
-                )}
-
-                {!question && !loading && (
-                  <Button
-                    className="w-full"
-                    onClick={() => void nextQuestion(history)}
-                  >
-                    {history.length === 0 && !error
-                      ? "Begin interview"
-                      : "Generate next question"}
-                  </Button>
-                )}
-
-                {question && (
-                  <>
-                    <div className="space-y-2 border border-border bg-muted/30 p-5">
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Question {history.length + 1} of {TOTAL_QUESTIONS}
-                      </p>
-
-                      <p className="text-lg font-medium">
-                        {question}
-                      </p>
-                    </div>
-
-                    <Textarea
-                      rows={6}
-                      value={answer}
-                      maxLength={4000}
-                      disabled={loading}
-                      placeholder="Enter your answer here..."
-                      onChange={(event) =>
-                        setAnswer(event.target.value)
-                      }
-                    />
-
-                    <Button
-                      className="w-full gap-2"
-                      disabled={!answer.trim() || loading}
-                      onClick={() => void submitAnswer()}
-                    >
-                      <Send className="size-4" />
-                      Submit answer
-                    </Button>
-                  </>
-                )}
+                <p className="text-sm text-muted-foreground">
+                  Your AI interviewer will ask {total} questions
+                  based on your job description.
+                </p>
 
                 <Button
-                  variant="outline"
                   className="w-full"
-                  disabled={loading || history.length === 0}
-                  onClick={() => {
-                    if (window.confirm("End this interview and generate your report?")) {
-                      void finishInterview(history);
-                    }
-                  }}
+                  disabled={loading}
+                  onClick={() => void startInterview()}
                 >
-                  End interview
+                  {loading
+                    ? "Generating first question..."
+                    : "Begin interview"}
                 </Button>
+
               </section>
-            )}
+            ) : answered >= total ? (
+              <section className="space-y-4 border border-border bg-card p-6">
 
-            {error && (
-              <div role="alert" className="border border-destructive/30 p-4 text-sm text-destructive">
-                {error}
-              </div>
-            )}
-
-            {finished && loading && (
-              <section role="status" className="flex items-center justify-center gap-3 border border-border p-8">
-                <Loader2 className="size-6 animate-spin" />
-                Generating your assessment report...
-              </section>
-            )}
-
-            {finished && !loading && !report && (
-              <Button
-                onClick={() => void finishInterview(history)}
-              >
-                Retry report generation
-              </Button>
-            )}
-
-            {report && (
-              <section className="space-y-6 border border-border bg-card p-6">
-                <h2 className="flex items-center gap-2 text-xl font-semibold">
-                  <CheckCircle2 className="size-6 text-success" />
-                  Interview completed
+                <h2 className="font-semibold">
+                  All questions answered
                 </h2>
 
-                <div className="border border-border bg-muted/30 p-6 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    AI assessment score
+                <p className="text-sm text-muted-foreground">
+                  Generate your personalized assessment report.
+                </p>
+
+                <Button
+                  className="w-full"
+                  disabled={loading}
+                  onClick={() => void finishInterview()}
+                >
+                  {loading
+                    ? "Generating assessment..."
+                    : "Generate assessment report"}
+                </Button>
+
+              </section>
+            ) : currentQuestion ? (
+              <section className="space-y-5 border border-border bg-card p-6">
+
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <Bot className="size-6 text-primary" />
+                  AI Interviewer
+                </h2>
+
+                <div className="border border-border bg-muted/30 p-4">
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Question {answered + 1} of {total}
                   </p>
-                  <p className="mt-2 text-5xl font-bold text-primary">
-                    {report.score}/100
-                  </p>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Preliminary AI feedback, not a hiring decision.
+
+                  <p className="font-medium">
+                    {currentQuestion.text}
                   </p>
                 </div>
 
-                {[
-                  { title: "Strengths", items: report.strengths },
-                  { title: "Areas for improvement", items: report.improvements },
-                  { title: "Skills not assessed", items: report.not_assessed },
-                ].map((section) => (
-                  <div key={section.title}>
-                    <h3 className="mb-2 font-semibold">
-                      {section.title}
-                    </h3>
+                <Textarea
+                  rows={7}
+                  maxLength={4000}
+                  value={answer}
+                  disabled={loading}
+                  placeholder="Type your answer here..."
+                  onChange={(event) => {
+                    setAnswer(event.target.value);
+                  }}
+                />
 
-                    {section.items.length ? (
-                      <ul className="list-disc space-y-2 pl-5 text-sm">
-                        {section.items.map((item, index) => (
-                          <li key={index}>{item}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        None reported.
-                      </p>
-                    )}
-                  </div>
-                ))}
+                <p className="text-right text-xs text-muted-foreground">
+                  {answer.length}/4000 characters
+                </p>
 
-                <Button asChild className="w-full">
-                  <Link to="/dashboard">
-                    Return to dashboard
-                  </Link>
+                <Button
+                  className="w-full gap-2"
+                  disabled={loading || !answer.trim()}
+                  onClick={() => void submitAnswer()}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Processing answer...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="size-4" />
+                      Submit answer
+                    </>
+                  )}
                 </Button>
+
               </section>
+            ) : (
+              <p>Unable to locate the current question.</p>
             )}
 
-            {history.length > 0 && (
-              <section className="space-y-4 border border-border bg-card p-6">
-                <h2 className="flex items-center gap-2 font-semibold">
-                  <MessageSquare className="size-5" />
-                  Interview transcript
-                </h2>
-
-                {history.map((turn, index) => (
-                  <div key={index} className="space-y-3 border-b border-border pb-4">
-                    <p className="text-sm font-semibold">
-                      Q{index + 1}. {turn.question}
-                    </p>
-
-                    <p className="whitespace-pre-wrap bg-muted/30 p-3 text-sm">
-                      {turn.answer}
-                    </p>
-                  </div>
-                ))}
-              </section>
+            {loading && (
+              <p
+                role="status"
+                className="text-center text-sm text-muted-foreground"
+              >
+                Ollama is processing your request.
+                Please wait.
+              </p>
             )}
           </>
         )}
+
+        {session && session.messages.length > 0 && (
+          <section className="space-y-4 border border-border bg-card p-6">
+
+            <h2 className="flex items-center gap-2 font-semibold">
+              <MessageSquare className="size-5" />
+              Interview transcript
+            </h2>
+
+            {session.messages.map((message) => (
+              <div
+                key={message.id}
+                className="space-y-2 border-b border-border pb-4"
+              >
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {message.speaker === "interviewer"
+                    ? "AI Interviewer"
+                    : "Your answer"}
+                </p>
+
+                <p className="whitespace-pre-wrap bg-muted/30 p-3 text-sm">
+                  {message.text}
+                </p>
+              </div>
+            ))}
+
+          </section>
+        )}
+
       </div>
     </AppShell>
   );

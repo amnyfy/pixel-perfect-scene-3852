@@ -30,7 +30,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
           <h1 className="mt-5 text-2xl font-semibold tracking-normal">Sign in to continue</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Your interview workspace is ready when you are.</p>
           <Button asChild className="mt-6 w-full"><Link to="/login">Continue to sign in</Link></Button>
-          <p className="mt-4 text-xs text-muted-foreground">Demonstration account · No real account is created</p>
+          <p className="mt-4 text-xs text-muted-foreground">Sign in with your InterviewAI account</p>
         </section>
       </main>
     );
