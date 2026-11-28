@@ -17,6 +17,9 @@ import { Route as InterviewsRouteImport } from './routes/interviews'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as InterviewInterviewIdRouteImport } from './routes/interview.$interviewId'
+import { Route as PrepInterviewIdRouteImport } from './routes/prep.$interviewId'
+import { Route as ReportsInterviewIdRouteImport } from './routes/reports.$interviewId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +61,21 @@ const ScheduleRoute = ScheduleRouteImport.update({
   path: '/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InterviewInterviewIdRoute = InterviewInterviewIdRouteImport.update({
+  id: '/interview/$interviewId',
+  path: '/interview/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrepInterviewIdRoute = PrepInterviewIdRouteImport.update({
+  id: '/prep/$interviewId',
+  path: '/prep/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsInterviewIdRoute = ReportsInterviewIdRouteImport.update({
+  id: '/reports/$interviewId',
+  path: '/reports/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +86,9 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +99,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +113,9 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +128,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/schedule'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +141,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/schedule'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   id:
     | '__root__'
     | '/'
@@ -121,6 +154,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/schedule'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +168,9 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   ScheduleRoute: typeof ScheduleRoute
+  InterviewInterviewIdRoute: typeof InterviewInterviewIdRoute
+  PrepInterviewIdRoute: typeof PrepInterviewIdRoute
+  ReportsInterviewIdRoute: typeof ReportsInterviewIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +231,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/interview/$interviewId': {
+      id: '/interview/$interviewId'
+      path: '/interview/$interviewId'
+      fullPath: '/interview/$interviewId'
+      preLoaderRoute: typeof InterviewInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prep/$interviewId': {
+      id: '/prep/$interviewId'
+      path: '/prep/$interviewId'
+      fullPath: '/prep/$interviewId'
+      preLoaderRoute: typeof PrepInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/$interviewId': {
+      id: '/reports/$interviewId'
+      path: '/reports/$interviewId'
+      fullPath: '/reports/$interviewId'
+      preLoaderRoute: typeof ReportsInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +264,9 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   ScheduleRoute: ScheduleRoute,
+  InterviewInterviewIdRoute: InterviewInterviewIdRoute,
+  PrepInterviewIdRoute: PrepInterviewIdRoute,
+  ReportsInterviewIdRoute: ReportsInterviewIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
