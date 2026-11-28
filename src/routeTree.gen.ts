@@ -10,17 +10,28 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as InterviewsRouteImport } from './routes/interviews'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as InterviewInterviewIdRouteImport } from './routes/interview.$interviewId'
+import { Route as PrepInterviewIdRouteImport } from './routes/prep.$interviewId'
+import { Route as ReportsInterviewIdRouteImport } from './routes/reports.$interviewId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -48,6 +59,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -58,80 +74,142 @@ const ScheduleRoute = ScheduleRouteImport.update({
   path: '/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InterviewInterviewIdRoute = InterviewInterviewIdRouteImport.update({
+  id: '/interview/$interviewId',
+  path: '/interview/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrepInterviewIdRoute = PrepInterviewIdRouteImport.update({
+  id: '/prep/$interviewId',
+  path: '/prep/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsInterviewIdRoute = ReportsInterviewIdRouteImport.update({
+  id: '/reports/$interviewId',
+  path: '/reports/$interviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/interviews': typeof InterviewsRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/settings': typeof SettingsRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/interviews': typeof InterviewsRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/settings': typeof SettingsRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/interviews': typeof InterviewsRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/schedule': typeof ScheduleRoute
+  '/settings': typeof SettingsRoute
+  '/interview/$interviewId': typeof InterviewInterviewIdRoute
+  '/prep/$interviewId': typeof PrepInterviewIdRoute
+  '/reports/$interviewId': typeof ReportsInterviewIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/forgot-password'
     | '/history'
     | '/interviews'
     | '/login'
+    | '/profile'
     | '/register'
     | '/schedule'
+    | '/settings'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/forgot-password'
     | '/history'
     | '/interviews'
     | '/login'
+    | '/profile'
     | '/register'
     | '/schedule'
+    | '/settings'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/forgot-password'
     | '/history'
     | '/interviews'
     | '/login'
+    | '/profile'
     | '/register'
     | '/schedule'
+    | '/settings'
+    | '/interview/$interviewId'
+    | '/prep/$interviewId'
+    | '/reports/$interviewId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   DashboardRoute: typeof DashboardRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HistoryRoute: typeof HistoryRoute
   InterviewsRoute: typeof InterviewsRoute
   LoginRoute: typeof LoginRoute
+  ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   ScheduleRoute: typeof ScheduleRoute
+  SettingsRoute: typeof SettingsRoute
+  InterviewInterviewIdRoute: typeof InterviewInterviewIdRoute
+  PrepInterviewIdRoute: typeof PrepInterviewIdRoute
+  ReportsInterviewIdRoute: typeof ReportsInterviewIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +219,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -178,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -192,18 +284,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/interview/$interviewId': {
+      id: '/interview/$interviewId'
+      path: '/interview/$interviewId'
+      fullPath: '/interview/$interviewId'
+      preLoaderRoute: typeof InterviewInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prep/$interviewId': {
+      id: '/prep/$interviewId'
+      path: '/prep/$interviewId'
+      fullPath: '/prep/$interviewId'
+      preLoaderRoute: typeof PrepInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/$interviewId': {
+      id: '/reports/$interviewId'
+      path: '/reports/$interviewId'
+      fullPath: '/reports/$interviewId'
+      preLoaderRoute: typeof ReportsInterviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   DashboardRoute: DashboardRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HistoryRoute: HistoryRoute,
   InterviewsRoute: InterviewsRoute,
   LoginRoute: LoginRoute,
+  ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   ScheduleRoute: ScheduleRoute,
+  SettingsRoute: SettingsRoute,
+  InterviewInterviewIdRoute: InterviewInterviewIdRoute,
+  PrepInterviewIdRoute: PrepInterviewIdRoute,
+  ReportsInterviewIdRoute: ReportsInterviewIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -39,7 +39,7 @@ function SchedulePage() {
   const navigate = useNavigate();
   const [resumeName, setResumeName] = useState("");
   const [scheduledId, setScheduledId] = useState("");
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<ScheduleValues>({ resolver: zodResolver(schema), defaultValues: { role: "Frontend Developer", type: "Technical", difficulty: "Intermediate", duration: 20, date: "", time: "", topics: "" } });
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<z.input<typeof schema>, any, ScheduleValues>({ resolver: zodResolver(schema), defaultValues: { role: "Frontend Developer", type: "Technical", difficulty: "Intermediate", duration: 20, date: "", time: "", topics: "" } });
   const selected = watch();
 
   const onSubmit = async (values: ScheduleValues) => {
@@ -89,7 +89,7 @@ function SchedulePage() {
   </AppShell>;
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Field({ label, error, children }: { label: string; error?: string | undefined; children: React.ReactNode }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{children}{error && <p role="alert" className="text-xs text-destructive">{error}</p>}</div>;
 }
