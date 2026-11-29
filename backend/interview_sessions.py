@@ -216,7 +216,11 @@ async def start_interview(
     jd = interview.job_description
 
     result = await question(
-        AISession(jd=jd, history=[])
+        AISession(
+            jd=jd,
+            history=[],
+            difficulty=interview.difficulty
+        )
     )
 
     db.refresh(interview, with_for_update=True)
@@ -308,7 +312,8 @@ async def submit_answer(
         result = await question(
             AISession(
                 jd=interview.job_description,
-                history=history
+                history=history,
+                difficulty=interview.difficulty
             )
         )
         next_question = result.question
