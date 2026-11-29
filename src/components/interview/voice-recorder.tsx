@@ -1,0 +1,393 @@
+import { useEffect, useRef, useState } from "react";
+
+import {
+  Mic,
+  MicOff,
+  Square,
+  Loader2,
+  Trash2,
+  AudioLines,
+  CheckCircle2,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+
+import { useAudioRecorder } from "@/hooks/use-audio-recorder";
+
+import {
+  audioService,
+  MAX_RECORDING_SECONDS,
+} from "@/services/audio-service";
+
+interface VoiceRecorderProps {
+  interviewId: string;
+  questionId: string;
+  disabled?: boolean;
+  onTranscript: (text: string) => void;
+  onBusyChange: (busy: boolean) => void;
+}
+
+function formatTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+
+  return (
+    String(minutes).padStart(2, "0") +
+    ":" +
+    String(remainder).padStart(2, "0")
+  );
+}
+
+export function VoiceRecorder({
+  interviewId,
+  questionId,
+  disabled = false,
+  onTranscript,
+  onBusyChange,
+}: VoiceRecorderProps) {
+
+  const recorder = useAudioRecorder();
+
+  const [transcribing, setTranscribing] =
+    useState(false);
+
+  const [transcribed, setTranscribed] =
+    useState(false);
+
+  const [error, setError] = useState("");
+
+  const controllerRef =
+    useRef<AbortController | null>(null);
+
+  const generation = useRef(0);
+  const requestLock = useRef(false);
+
+  const busy =
+    recorder.isRequesting ||
+    recorder.isRecording ||
+    recorder.isStopping ||
+    transcribing;
+
+  useEffect(() => {
+    onBusyChange(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    return () => {
+      generation.current++;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, []);
+
+  async function startRecording() {
+    if (disabled || busy || requestLock.current) return;
+
+    setError("");
+    setTranscribed(false);
+
+    onBusyChange(true);
+
+    await recorder.start();
+  }
+
+  function discardRecording() {
+    generation.current++;
+
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+
+    requestLock.current = false;
+
+    recorder.reset();
+
+    setError("");
+    setTranscribing(false);
+    setTranscribed(false);
+
+    onBusyChange(false);
+  }
+
+  async function transcribeRecording() {
+    if (
+      disabled ||
+      busy ||
+      requestLock.current ||
+      !recorder.recording
+    ) {
+      return;
+    }
+
+    const current = ++generation.current;
+
+    const controller = new AbortController();
+
+    controllerRef.current = controller;
+    requestLock.current = true;
+
+    setTranscribing(true);
+    setTranscribed(false);
+    setError("");
+
+    onBusyChange(true);
+
+    try {
+      const result = await audioService.transcribe(
+        interviewId,
+        questionId,
+        recorder.recording,
+        controller.signal
+      );
+
+      if (
+        generation.current !== current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+
+      const text = result.transcript.trim();
+
+      if (text.length > 4000) {
+        throw new Error(
+          "The transcription exceeds 4000 characters. Please record a shorter answer."
+        );
+      }
+
+      onTranscript(text);
+
+      setTranscribed(true);
+
+      recorder.reset();
+
+    } catch (err) {
+      if (
+        generation.current !== current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to transcribe your recording."
+      );
+
+    } finally {
+      if (generation.current === current) {
+        requestLock.current = false;
+        controllerRef.current = null;
+        setTranscribing(false);
+        onBusyChange(false);
+      }
+    }
+  }
+
+  const displayError = error || recorder.error;
+
+  if (!recorder.supported) {
+    return (
+      <div className="flex items-start gap-3 border border-border bg-muted/20 p-4">
+        <MicOff className="mt-1 size-5 shrink-0" />
+
+        <div className="space-y-1">
+          <p className="text-sm font-medium">
+            Microphone unavailable
+          </p>
+
+          <p className="text-xs text-muted-foreground">
+            Use a supported browser on HTTPS or
+            localhost, or type your answer below.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 border border-border bg-muted/20 p-4">
+
+      <div className="flex items-center gap-2">
+        <Mic className="size-5 text-primary" />
+
+        <h3 className="font-semibold">
+          Voice answer
+        </h3>
+      </div>
+
+      <p className="text-sm text-muted-foreground">
+        Record your answer and convert it into text
+        using local AI speech recognition.
+      </p>
+
+      {recorder.isRecording && (
+        <div className="space-y-3 border border-destructive/30 bg-destructive/5 p-4">
+
+          <div className="flex items-center justify-between">
+
+            <span
+              role="status"
+              className="flex items-center gap-2 text-sm font-medium text-destructive"
+            >
+              <span className="size-3 animate-pulse rounded-full bg-destructive" />
+              Recording
+            </span>
+
+            <span className="font-mono text-lg font-semibold">
+              {formatTime(recorder.seconds)}
+              {" / "}
+              {formatTime(MAX_RECORDING_SECONDS)}
+            </span>
+
+          </div>
+
+          <Progress
+            value={
+              (recorder.seconds /
+                MAX_RECORDING_SECONDS) * 100
+            }
+          />
+
+          <p className="text-xs text-muted-foreground">
+            Speak clearly. Recording stops
+            automatically after approximately two minutes.
+          </p>
+
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+
+        {!recorder.isRecording &&
+          !recorder.recording && (
+            <Button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => void startRecording()}
+              className="gap-2"
+            >
+              {recorder.isRequesting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Waiting for microphone...
+                </>
+              ) : recorder.isStopping ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Finishing recording...
+                </>
+              ) : (
+                <>
+                  <Mic className="size-4" />
+                  Start recording
+                </>
+              )}
+            </Button>
+          )}
+
+        {recorder.isRecording && (
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={recorder.stop}
+            className="gap-2"
+          >
+            <Square className="size-4" />
+            Stop recording
+          </Button>
+        )}
+
+        {recorder.recording && (
+          <Button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => void transcribeRecording()}
+            className="gap-2"
+          >
+            {transcribing ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Transcribing...
+              </>
+            ) : (
+              <>
+                <AudioLines className="size-4" />
+                Transcribe answer
+              </>
+            )}
+          </Button>
+        )}
+
+        {(recorder.recording ||
+          recorder.isRecording ||
+          recorder.isRequesting ||
+          recorder.isStopping ||
+          transcribing) && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={discardRecording}
+            className="gap-2"
+          >
+            <Trash2 className="size-4" />
+            Discard
+          </Button>
+        )}
+
+      </div>
+
+      {recorder.recording && !transcribing && (
+        <p className="text-xs text-muted-foreground">
+          Recording ready. Size:{" "}
+          {(recorder.recording.size / 1024).toFixed(1)}
+          {" KB"}
+        </p>
+      )}
+
+      {transcribing && (
+        <p
+          role="status"
+          className="text-sm text-muted-foreground"
+        >
+          Faster-Whisper is converting your speech
+          into text. Please wait.
+        </p>
+      )}
+
+      {transcribed && (
+        <div
+          role="status"
+          className="flex items-start gap-2 text-sm text-success"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+
+          <p>
+            Transcription complete. Review and edit
+            your answer below before submitting.
+          </p>
+        </div>
+      )}
+
+      {displayError && (
+        <div
+          role="alert"
+          className="space-y-1 border border-destructive/30 p-3 text-sm text-destructive"
+        >
+          <p>{displayError}</p>
+
+          <p className="text-xs">
+            You can retry recording or type your answer.
+          </p>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        English speech recognition · Maximum 2 minutes
+        · Maximum 10 MB · No automatic submission
+      </p>
+
+    </div>
+  );
+}

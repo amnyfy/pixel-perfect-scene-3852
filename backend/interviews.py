@@ -31,6 +31,7 @@ def serialize(interview):
         difficulty=interview.difficulty,
         duration=interview.duration,
         scheduledAt=interview.scheduled_at,
+        startedAt=interview.started_at,
         status=interview.status,
         topics=interview.topics,
         resumeName=interview.resume_name,

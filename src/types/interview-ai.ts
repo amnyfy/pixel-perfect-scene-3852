@@ -14,6 +14,7 @@ export interface User {
 }
 
 export interface Interview {
+  startedAt?: string | null;
   id: string;
   role: string;
   type: InterviewType;

@@ -39,7 +39,7 @@ function LoginPage() {
       <label className="flex items-center gap-2.5 py-1 text-xs text-muted-foreground"><input type="checkbox" className="size-4 accent-primary" />Remember me on this device</label>
       {submitError && <p role="alert" className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{submitError}</p>}
       <Button type="submit" className="w-full gap-2" disabled={submitting}>{submitting ? <><LoaderCircle className="size-4 animate-spin" />Signing in…</> : "Sign in"}</Button>
-      <p className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground"><ShieldCheck className="size-3.5 text-success" />Demonstration sign-in · Use any valid email and password</p>
+      <p className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground"><ShieldCheck className="size-3.5 text-success" />Sign in using your registered email and password</p>
       <p className="pt-3 text-center text-sm text-muted-foreground">New to InterviewAI? <Link to="/register" className="font-semibold text-primary hover:underline">Create an account</Link></p>
     </form>
   </AuthLayout>;

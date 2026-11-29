@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useInterviews } from "@/hooks/use-interviews";
+import { InterviewDataState } from "@/components/interview-data-state";
 import { formatDateTime, statusLabel, statusTone } from "@/lib/format";
 import { routeMeta } from "@/lib/route-meta";
 import { interviewService } from "@/services/interview-service";
@@ -23,7 +24,8 @@ const filters: { label: string; value: "all" | InterviewStatus }[] = [
 ];
 
 function InterviewsPage() {
-  const interviews = useInterviews();
+  const interviewState = useInterviews();
+  const { interviews, hasLoaded } = interviewState;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all");
   const [editing, setEditing] = useState<Interview | null>(null);
@@ -120,6 +122,8 @@ function InterviewsPage() {
 
   return <AppShell title="My interviews" description="Manage your upcoming and completed practice sessions">
     <PageTitle title="My interviews" description="Your practice schedule, all in one place." action={<Button asChild className="gap-2"><Link to="/schedule"><CalendarDays className="size-4" />Schedule interview</Link></Button>} />
+    <InterviewDataState {...interviewState} />
+    {hasLoaded && (<>
     {notice && <div role="status" className="mb-4 flex items-center justify-between border border-success/25 bg-success/5 px-4 py-2.5 text-xs text-success"><span>{notice}</span><Button variant="ghost" size="icon" className="size-7" aria-label="Dismiss notice" onClick={() => setNotice("")}><X className="size-4" /></Button></div>}
     <section className="border border-border bg-card">
       <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -142,6 +146,7 @@ function InterviewsPage() {
       <DialogContent><DialogHeader><DialogTitle>Cancel this practice?</DialogTitle><DialogDescription>This session will stay in your history with a cancelled status.</DialogDescription></DialogHeader>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setCancelId(""); setError(""); }}>Keep session</Button><Button variant="destructive" onClick={confirmCancel} disabled={busy}>{busy ? "Cancelling..." : "Cancel interview"}</Button></DialogFooter></DialogContent>
     </Dialog>
+    </>)}
   </AppShell>;
 }
 
@@ -149,7 +154,21 @@ function InterviewRow({ interview, onReschedule, onCancel }: { interview: Interv
   return <article className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
     <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-secondary-foreground">{interview.status === "completed" ? <Check className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{interview.role}</h2><Badge variant="outline" className={statusTone(interview.status)}>{statusLabel(interview.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{interview.type} · {interview.difficulty} · {interview.duration} min</p><p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" />{formatDateTime(interview.scheduledAt)}{interview.score !== undefined && <span className="ml-2 font-medium text-foreground">Score {interview.score}/100</span>}</p></div></div>
     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-      {interview.status === "scheduled" && <><Button asChild size="sm" className="gap-1.5"><Link to="/prep/$interviewId" params={{ interviewId: interview.id }}><CirclePlay className="size-3.5" />Prepare</Link></Button><Button variant="outline" size="sm" onClick={onReschedule}>Reschedule</Button><Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onCancel} title="Cancel interview" aria-label={`Cancel ${interview.role} interview`}><X className="size-4" /></Button></>}
+      {interview.status === "scheduled" &&
+        interview.startedAt && (
+          <Button asChild size="sm" className="gap-1.5">
+            <Link
+              to="/interview/$interviewId"
+              params={{ interviewId: interview.id }}
+            >
+              <CirclePlay className="size-3.5" />
+              Resume interview
+            </Link>
+          </Button>
+        )}
+
+      {interview.status === "scheduled" &&
+        !interview.startedAt && <><Button asChild size="sm" className="gap-1.5"><Link to="/prep/$interviewId" params={{ interviewId: interview.id }}><CirclePlay className="size-3.5" />Prepare</Link></Button><Button variant="outline" size="sm" onClick={onReschedule}>Reschedule</Button><Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={onCancel} title="Cancel interview" aria-label={`Cancel ${interview.role} interview`}><X className="size-4" /></Button></>}
       {interview.status === "completed" && <Button asChild variant="outline" size="sm" className="gap-1.5"><Link to="/reports/$interviewId" params={{ interviewId: interview.id }}><FileText className="size-3.5" />View report</Link></Button>}
       {(interview.status === "cancelled" || interview.status === "missed") && <Button asChild variant="outline" size="sm"><Link to="/schedule">Schedule again</Link></Button>}
     </div>

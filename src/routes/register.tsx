@@ -12,7 +12,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { routeMeta } from "@/lib/route-meta";
 
 export const Route = createFileRoute("/register")({
-  head: () => ({ meta: routeMeta("Create your practice space", "Create a simulated InterviewAI account and start a personalized practice session." ) }),
+  head: () => ({ meta: routeMeta("Create your practice space", "Create an InterviewAI account and start a personalized practice session." ) }),
   component: RegisterPage,
 });
 

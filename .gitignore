@@ -57,3 +57,23 @@ __pycache__/
 # Local dependencies and system files
 node_modules/
 .DS_Store
+
+# Local audio and AI resources
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.onnx
+*.onnx.json
+*.wav
+*.aiff
+*.webm
+*.mp3
+*.m4a
+*.ogg
+*.safetensors
+*.backup
+*.dump

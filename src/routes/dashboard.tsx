@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 
 import { useAuth } from "@/contexts/auth-context";
 import { useInterviews } from "@/hooks/use-interviews";
+import { InterviewDataState } from "@/components/interview-data-state";
 import { formatDateTime, statusTone } from "@/lib/format";
 import { routeMeta } from "@/lib/route-meta";
 
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardPage() {
   const { user } = useAuth();
-  const interviews = useInterviews();
+  const interviewState = useInterviews();
+  const { interviews, hasLoaded } = interviewState;
   const completed = interviews
     .filter((interview) => interview.status === "completed")
     .sort((a, b) =>
@@ -71,6 +73,8 @@ function DashboardPage() {
 
   return <AppShell title="Overview" description="Your interview preparation, all in one place" action={<Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex"><Link to="/schedule"><Plus className="size-4" />Schedule interview</Link></Button>}>
     <PageTitle title={`Welcome, ${user?.name.split(" ")[0] ?? "there"}.`} description="A little practice today can make a big difference tomorrow." action={<Button asChild className="gap-2 sm:hidden"><Link to="/schedule"><Plus className="size-4" />Schedule interview</Link></Button>} />
+    <InterviewDataState {...interviewState} />
+    {hasLoaded && (<>
     <div className="mb-6 flex items-start gap-3 border border-info/25 bg-info/5 px-4 py-3"><div className="grid size-8 shrink-0 place-items-center rounded-md bg-info/10 text-info"><Sparkles className="size-4" /></div><div className="min-w-0"><p className="text-xs font-semibold">Personal practice workspace</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Your interview sessions and AI assessments are saved to your account.</p></div></div>
 
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Interview statistics">
@@ -140,6 +144,7 @@ function DashboardPage() {
         <div className="divide-y divide-border">{completed.slice(0, 3).map((interview) => <Link key={interview.id} to="/reports/$interviewId" params={{ interviewId: interview.id }} className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-muted/40"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-md bg-success/10 text-success"><BarChart3 className="size-4" /></span><div><p className="text-xs font-semibold">{interview.role}</p><p className="mt-1 text-[11px] text-muted-foreground">Assessment report · {interview.score == null ? "Not graded" : `${interview.score}/100`}</p></div></div><span className="text-[11px] text-muted-foreground">{interview.score ?? "—"}</span></Link>)}<Link to="/history" className="flex items-center justify-between px-5 py-3 text-xs font-medium text-primary hover:bg-muted/40">Browse interview history<ArrowRight className="size-3.5" /></Link></div>
       </section>
     </div>
+    </>)}
   </AppShell>;
 }
 

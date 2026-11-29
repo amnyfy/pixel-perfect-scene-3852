@@ -62,6 +62,7 @@ class InterviewResponse(BaseModel):
     resumeName: str | None = None
     score: int | None = None
     questionsAnswered: int = 0
+    startedAt: datetime | None = None
 
 
 class InterviewReschedule(BaseModel):

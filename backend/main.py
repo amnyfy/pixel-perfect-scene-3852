@@ -424,3 +424,8 @@ app.include_router(interviews_router)
 from interview_sessions import router as sessions_router
 
 app.include_router(sessions_router)
+
+
+# Authenticated interview audio router
+from audio import router as audio_router
+app.include_router(audio_router)

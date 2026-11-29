@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useInterviews } from "@/hooks/use-interviews";
+import { InterviewDataState } from "@/components/interview-data-state";
 import { formatDate, statusLabel, statusTone } from "@/lib/format";
 import { routeMeta } from "@/lib/route-meta";
 
@@ -16,7 +17,8 @@ export const Route = createFileRoute("/history")({
 });
 
 function HistoryPage() {
-  const interviews = useInterviews();
+  const interviewState = useInterviews();
+  const { interviews, hasLoaded } = interviewState;
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
   const [type, setType] = useState("all");
@@ -90,6 +92,8 @@ function HistoryPage() {
 
   return <AppShell title="Interview history" description="A record of practice sessions and progress">
     <PageTitle title="Interview history" description="Look back, compare, and find your next learning opportunity." />
+    <InterviewDataState {...interviewState} />
+    {hasLoaded && (<>
     <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <HistoryStat
         label="Total interviews"
@@ -182,6 +186,7 @@ function HistoryPage() {
       ? `${item.score}/100`
       : "—"}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table></div>}
     </section>
+    </>)}
   </AppShell>;
 }
 

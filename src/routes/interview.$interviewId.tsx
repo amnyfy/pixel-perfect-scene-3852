@@ -1,4 +1,7 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
+
+import { QuestionPlayer } from "@/components/interview/question-player";
+import { VoiceRecorder } from "@/components/interview/voice-recorder";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import {
@@ -35,6 +38,28 @@ function InterviewPage() {
   const [restoring, setRestoring] = useState(true);
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState("");
+
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [autoNarrate, setAutoNarrate] = useState(true);
+
+  const voiceBusyRef = useRef(false);
+
+  const handleVoiceBusy = useCallback((busy: boolean) => {
+    voiceBusyRef.current = busy;
+    setVoiceBusy(busy);
+  }, []);
+
+  const handleTranscript = useCallback((text: string) => {
+    setAnswer((previous) => {
+      if (!previous.trim()) return text;
+
+      const combined = previous.trim() + "\n\n" + text;
+
+      return combined.length <= 4000
+        ? combined
+        : previous;
+    });
+  }, []);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
 
@@ -90,6 +115,11 @@ function InterviewPage() {
     latest?.speaker === "interviewer"
       ? latest
       : null;
+
+  useEffect(() => {
+    voiceBusyRef.current = false;
+    setVoiceBusy(false);
+  }, [interviewId, currentQuestion?.id]);
 
   const answered = session?.questionsAnswered ?? 0;
   const total = session?.totalQuestions ?? 5;
@@ -166,7 +196,11 @@ function InterviewPage() {
   }
 
   async function submitAnswer() {
-    if (!currentQuestion || !answer.trim()) return;
+    if (
+      !currentQuestion ||
+      !answer.trim() ||
+      voiceBusyRef.current
+    ) return;
 
     await runAction(
       () => sessionService.answer(
@@ -188,7 +222,7 @@ function InterviewPage() {
     <AppShell title="Live AI interview">
       <PageTitle
         title="Live AI interview"
-        description="Personalized interview powered by your local AI model."
+        description="Practice with your AI interviewer using voice or text."
       />
 
       <div className="mx-auto max-w-4xl space-y-6">
@@ -418,12 +452,57 @@ function InterviewPage() {
                   </p>
                 </div>
 
+                <div className="flex items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={autoNarrate}
+                      disabled={loading || voiceBusy}
+                      onChange={(event) =>
+                        setAutoNarrate(event.target.checked)
+                      }
+                    />
+                    Automatically speak questions
+                  </label>
+                </div>
+
+                <QuestionPlayer
+                  key={`player-${currentQuestion.id}`}
+                  interviewId={interviewId}
+                  questionId={currentQuestion.id}
+                  autoPlay={autoNarrate}
+                  disabled={loading || voiceBusy}
+                />
+
+                <VoiceRecorder
+                  key={`recorder-${currentQuestion.id}`}
+                  interviewId={interviewId}
+                  questionId={currentQuestion.id}
+                  disabled={loading || answer.length > 0}
+                  onTranscript={handleTranscript}
+                  onBusyChange={handleVoiceBusy}
+                />
+
+                <p className="text-xs text-muted-foreground">
+                  Clear an existing answer before recording
+                  a replacement. Review your transcription
+                  before submitting.
+                </p>
+
+                <label
+                  htmlFor="candidate-answer"
+                  className="text-sm font-medium"
+                >
+                  Your answer
+                </label>
+
                 <Textarea
+                  id="candidate-answer"
                   rows={7}
                   maxLength={4000}
                   value={answer}
-                  disabled={loading}
-                  placeholder="Type your answer here..."
+                  disabled={loading || voiceBusy}
+                  placeholder="Type your answer or record your voice above..."
                   onChange={(event) => {
                     setAnswer(event.target.value);
                   }}
@@ -435,7 +514,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full gap-2"
-                  disabled={loading || !answer.trim()}
+                  disabled={loading || voiceBusy || !answer.trim()}
                   onClick={() => void submitAnswer()}
                 >
                   {loading ? (
