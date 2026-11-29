@@ -1,3 +1,4 @@
+import { getAccessToken } from "@/services/auth-service";
 const API_URL =
   import.meta.env["VITE_AI_API_URL"] ||
   "http://127.0.0.1:8000";
@@ -27,7 +28,7 @@ async function request<T>(
 ): Promise<T> {
   const isForm = body instanceof FormData;
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await authenticatedAIFetch(`${API_URL}${path}`, {
     method: "POST",
     ...(isForm
       ? {}
@@ -75,3 +76,32 @@ export const localAI = {
     );
   },
 };
+
+
+async function authenticatedAIFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {}
+): Promise<Response> {
+  const token = getAccessToken();
+
+  if (!token) {
+    throw new Error("Please sign in to continue.");
+  }
+
+  const headers = new Headers(init.headers);
+
+  headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(input, {
+    ...init,
+    headers,
+  });
+
+  if (response.status === 401) {
+    throw new Error(
+      "Your session has expired. Please sign in again."
+    );
+  }
+
+  return response;
+}

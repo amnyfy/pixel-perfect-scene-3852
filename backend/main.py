@@ -6,7 +6,25 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from docx import Document
 app = FastAPI(title='InterviewAI local AI prototype')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173','http://127.0.0.1:5173','http://localhost:8080','http://127.0.0.1:8080'], allow_methods=['GET','POST','PUT','PATCH','OPTIONS'], allow_headers=['*'])
+from rate_limit import RateLimitMiddleware
+
+from request_limits import RequestSizeMiddleware
+
+app.add_middleware(RequestSizeMiddleware)
+
+app.add_middleware(RateLimitMiddleware)
+
+from cors_config import ALLOWED_ORIGINS
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+    expose_headers=["Retry-After"],
+    max_age=600,
+)
 URL=os.getenv('OLLAMA_URL','http://127.0.0.1:11434').rstrip('/')
 MODEL=os.getenv('OLLAMA_MODEL','qwen2.5:1.5b')
 class JD(BaseModel):
@@ -100,7 +118,10 @@ async def health():
         return {'backend':'ok','ollama':'ok','model':MODEL,'model_available':MODEL in models}
     except (httpx.HTTPError,KeyError,ValueError):
         raise HTTPException(503,'Ollama is not reachable')
-@app.post('/jd/extract')
+from fastapi import Depends
+from auth import get_current_user
+
+@app.post('/jd/extract', dependencies=[Depends(get_current_user)])
 async def extract(file: UploadFile=File(...)):
     raw=await file.read(5*1024*1024+1)
     if len(raw)>5*1024*1024: raise HTTPException(413,'Maximum file size is 5 MB')
@@ -117,7 +138,7 @@ async def extract(file: UploadFile=File(...)):
     text=text.strip()
     if not 20<=len(text)<=20000: raise HTTPException(422,'Use 20–20000 characters of readable text; scanned PDFs are unsupported')
     return {'text':text}
-@app.post('/jd/analyze',response_model=Analysis)
+@app.post('/jd/analyze',response_model=Analysis, dependencies=[Depends(get_current_user)])
 async def analyze(jd: JD):
     return await generate(Analysis,'Extract only requirements supported by the job description. Use unknown for missing experience or role.',jd.model_dump())
 
@@ -198,7 +219,7 @@ def get_topic(question):
     return match.group(1) if match else None
 
 
-@app.post('/interview/question', response_model=Question)
+@app.post('/interview/question', response_model=Question, dependencies=[Depends(get_current_user)])
 async def question(session: Session):
 
     plan = await get_interview_plan(session.jd)
@@ -294,7 +315,7 @@ class GradingResult(BaseModel):
     )
 
 
-@app.post('/interview/report', response_model=Report)
+@app.post('/interview/report', response_model=Report, dependencies=[Depends(get_current_user)])
 async def report(session: Session):
 
     if not session.history:
