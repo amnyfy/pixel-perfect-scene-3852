@@ -1,3 +1,5 @@
+import { VoiceGuidance } from "@/components/interview/voice-guidance";
+import { RecordingIndicator } from "@/components/interview/recording-indicator";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -11,8 +13,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-
 import { useAudioRecorder } from "@/hooks/use-audio-recorder";
 
 import {
@@ -222,6 +222,7 @@ export function VoiceRecorder({
         using local AI speech recognition.
       </p>
 
+      <VoiceGuidance />
       {recorder.isRecording && (
         <div className="space-y-3 border border-destructive/30 bg-destructive/5 p-4">
 
@@ -243,12 +244,10 @@ export function VoiceRecorder({
 
           </div>
 
-          <Progress
-            value={
-              (recorder.seconds /
-                MAX_RECORDING_SECONDS) * 100
-            }
-          />
+          <RecordingIndicator
+              elapsedSeconds={recorder.seconds}
+              maxSeconds={MAX_RECORDING_SECONDS}
+            />
 
           <p className="text-xs text-muted-foreground">
             Speak clearly. Recording stops

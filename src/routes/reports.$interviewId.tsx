@@ -1,3 +1,5 @@
+import { AssessmentSummary } from "@/components/interview/assessment-summary";
+import { AssessmentScore } from "@/components/interview/assessment-score";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -14,8 +16,6 @@ import {
 
 import { AppShell, PageTitle } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-
 import {
   sessionService,
   type InterviewSession,
@@ -202,7 +202,15 @@ function ReportPage() {
 
               </div>
 
-              <Progress value={report.score} />
+              <AssessmentScore score={report.score} />
+
+              <AssessmentSummary
+                strengths={report.strengths}
+                improvements={report.improvements}
+                notAssessed={report.not_assessed}
+                questionsAnswered={session.questionsAnswered}
+                totalQuestions={session.totalQuestions}
+              />
 
               <p className="text-xs text-muted-foreground">
                 AI-generated practice feedback. Scores are not

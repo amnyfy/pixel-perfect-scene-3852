@@ -1,3 +1,4 @@
+import { ResponsiveTable } from "@/components/responsive-table";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, BarChart3, CalendarDays, Search, TrendingUp } from "lucide-react";
@@ -182,9 +183,11 @@ function HistoryPage() {
 
     {visible.length === 0 ? <div className="px-5 py-12 text-center text-sm text-muted-foreground">{completed.length === 0
       ? "No completed interviews yet. Complete your first AI interview to view your history."
-      : "No completed sessions match those filters."}</div> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{typeof item.score === "number"
+      : "No completed sessions match those filters."}</div> : <ResponsiveTable label="Interview history">
+<table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{typeof item.score === "number"
       ? `${item.score}/100`
-      : "—"}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table></div>}
+      : "—"}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table>
+</ResponsiveTable>}
     </section>
     </>)}
   </AppShell>;

@@ -1,3 +1,5 @@
+import { InterviewTimer } from "@/components/interview/interview-timer";
+import { interviewService } from "@/services/interview-service";
 import { InterviewProgress } from "@/components/interview/interview-progress";
 import { InterviewGuidance } from "@/components/interview/interview-guidance";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -32,6 +34,33 @@ export const Route = createFileRoute("/interview/$interviewId")({
 function InterviewPage() {
   const { interviewId } = Route.useParams();
   const { user, ready } = useAuth();
+
+  const [timerDuration, setTimerDuration] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    setTimerDuration(0);
+
+    if (!ready || !user) {
+      return;
+    }
+
+    interviewService.get(interviewId)
+      .then((interview) => {
+        if (active) {
+          setTimerDuration(interview.duration);
+        }
+      })
+      .catch((error) => {
+        console.warn("Unable to load interview duration", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [interviewId, ready, user?.id]);
+
 
   const [session, setSession] =
     useState<InterviewSession | null>(null);
@@ -382,7 +411,17 @@ function InterviewPage() {
                 </span>
               </div>
 
-              <InterviewProgress
+
+              <InterviewTimer
+                startedAt={session?.startedAt}
+                durationMinutes={timerDuration}
+                active={
+                  session?.status === "scheduled" &&
+                  Boolean(session?.startedAt) &&
+                  answered < total
+                }
+              />
+<InterviewProgress
                 answered={answered}
                 total={total}
               />
