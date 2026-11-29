@@ -382,7 +382,9 @@ async def complete_interview(
     result = await report(
         AISession(
             jd=interview.job_description,
-            history=history
+            history=history,
+            difficulty=interview.difficulty,
+            interview_type=interview.type
         )
     )
 

@@ -467,6 +467,11 @@ async def question(session: Session):
     )
 
 
+from assessment_policy import (
+    get_assessment_rubric,
+    ASSESSMENT_RULES,
+)
+
 class AnswerGrade(BaseModel):
     question_number: int = Field(ge=1, le=10)
     correctness: int = Field(ge=0, le=40)
@@ -499,7 +504,8 @@ async def report(session: Session):
             "Evaluate each interview answer independently. "
             "Return exactly one grade for every question. "
             "Preserve the supplied question numbers. "
-            "Correctness is worth 0 to 40 points. "
+            "Use the individual question rubric. "
+            "The correctness field is worth 0 to 40 points. "
             "Depth is worth 0 to 25 points. "
             "Relevance is worth 0 to 20 points. "
             "Clarity is worth 0 to 15 points. "
@@ -507,7 +513,8 @@ async def report(session: Session):
             "Vague answers must receive low scores. "
             "Do not reward unsupported claims of experience. "
             "Do not assume the candidate knows missing details. "
-            "Give concise strengths and improvements."
+            "Give concise strengths and improvements. "
+            + ASSESSMENT_RULES
         ),
         {
             "role": plan.role,
@@ -515,6 +522,9 @@ async def report(session: Session):
             "answers": [
                 {
                     "question_number": i + 1,
+                    "rubric": get_assessment_rubric(
+                        session.interview_type, i
+                    ),
                     "question": turn.question,
                     "answer": turn.answer
                 }

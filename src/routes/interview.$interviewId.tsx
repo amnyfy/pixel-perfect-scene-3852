@@ -1,3 +1,5 @@
+import { InterviewProgress } from "@/components/interview/interview-progress";
+import { InterviewGuidance } from "@/components/interview/interview-guidance";
 import { useEffect, useState, useRef, useCallback } from "react";
 
 import { QuestionPlayer } from "@/components/interview/question-player";
@@ -15,7 +17,6 @@ import {
 import { AppShell, PageTitle } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
 
 import {
   sessionService,
@@ -381,7 +382,11 @@ function InterviewPage() {
                 </span>
               </div>
 
-              <Progress value={progress} />
+              <InterviewProgress
+                answered={answered}
+                total={total}
+              />
+              <InterviewGuidance />
 
               <p className="text-xs text-muted-foreground">
                 Your submitted answers are saved automatically.
