@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Lock
 
 from piper import PiperVoice
+from speech_policy import prepare_spoken_text
 
 logger = logging.getLogger("interview-tts")
 
@@ -66,6 +67,11 @@ def synthesize(text: str) -> bytes:
 
     if len(text) > MAX_TEXT_LENGTH:
         raise ValueError("Text exceeds 2000 characters")
+
+    text = prepare_spoken_text(text)
+
+    if not text or len(text) > MAX_TEXT_LENGTH:
+        raise ValueError("Invalid spoken text")
 
     start = time.perf_counter()
 

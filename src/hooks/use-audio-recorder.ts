@@ -77,7 +77,10 @@ export function useAudioRecorder() {
 
   function releaseMicrophone() {
     streamRef.current?.getTracks().forEach(
-      (track) => track.stop()
+      (track) => {
+        track.onended = null;
+        track.stop();
+      }
     );
 
     streamRef.current = null;
@@ -175,6 +178,18 @@ export function useAudioRecorder() {
       }
 
       streamRef.current = stream;
+
+      for (const track of stream.getAudioTracks()) {
+        track.onended = () => {
+          if (generation.current !== current) return;
+
+          cleanup();
+          setError(
+            "Microphone disconnected. Reconnect it and record again."
+          );
+          setStatus("error");
+        };
+      }
 
       const mimeType = selectMimeType();
 

@@ -14,6 +14,7 @@ import { InterviewGuidance } from "@/components/interview/interview-guidance";
 import { useEffect, useState, useRef, useCallback } from "react";
 
 import { QuestionPlayer } from "@/components/interview/question-player";
+import { createAudioCoordinator } from "@/lib/audio-coordinator";
 import { VoiceRecorder } from "@/components/interview/voice-recorder";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -136,6 +137,8 @@ function InterviewPage() {
   const [answer, setAnswer] = useState("");
 
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [playbackBusy, setPlaybackBusy] = useState(false);
+  const [audioCoordinator] = useState(createAudioCoordinator);
   const [autoNarrate, setAutoNarrate] = useState(true);
 
   const voiceBusyRef = useRef(false);
@@ -350,7 +353,8 @@ function InterviewPage() {
     if (
       !currentQuestion ||
       !answer.trim() ||
-      voiceBusyRef.current
+      voiceBusyRef.current ||
+      audioCoordinator.current() !== null
     ) return;
 
     if (!(await heartbeat.send())) {
@@ -360,6 +364,11 @@ function InterviewPage() {
       return;
     }
 
+
+    if (audioCoordinator.current() !== null) {
+      setError("Finish the active audio operation first.");
+      return;
+    }
 
     await runAction(
       () => sessionService.answer(
@@ -687,14 +696,24 @@ function InterviewPage() {
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
                   autoPlay={autoNarrate}
+                  coordinator={audioCoordinator}
+                  onBusyChange={setPlaybackBusy}
                   disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
                 />
+
+                {playbackBusy && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Wait for the interviewer to finish speaking,
+                    or stop playback before recording.
+                  </p>
+                )}
 
                 <VoiceRecorder
                   key={`recorder-${currentQuestion.id}`}
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
-                  disabled={loading || !cameraActive || answer.length > 0 || !security.ready || !heartbeat.serverReady || recovery.paused}
+                  coordinator={audioCoordinator}
+                  disabled={loading || playbackBusy || !cameraActive || answer.length > 0 || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onTranscript={handleTranscript}
                   onBusyChange={handleVoiceBusy}
                 />
@@ -730,7 +749,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full gap-2"
-                  disabled={loading || voiceBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady || recovery.paused}
+                  disabled={loading || voiceBusy || playbackBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onClick={() => void submitAnswer()}
                 >
                   {loading ? (

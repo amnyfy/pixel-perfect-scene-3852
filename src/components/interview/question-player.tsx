@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import type { AudioCoordinator } from "@/lib/audio-coordinator";
 import { audioService } from "@/services/audio-service";
 
 interface QuestionPlayerProps {
@@ -15,6 +16,8 @@ interface QuestionPlayerProps {
   questionId: string;
   autoPlay?: boolean;
   disabled?: boolean;
+  coordinator: AudioCoordinator;
+  onBusyChange: (busy: boolean) => void;
 }
 
 type PlaybackStatus =
@@ -29,6 +32,8 @@ export function QuestionPlayer({
   questionId,
   autoPlay = false,
   disabled = false,
+  coordinator,
+  onBusyChange,
 }: QuestionPlayerProps) {
   const [status, setStatus] =
     useState<PlaybackStatus>("idle");
@@ -40,6 +45,15 @@ export function QuestionPlayer({
   const controllerRef = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const busyRef = useRef(false);
+  const releaseRef = useRef<(() => void) | null>(null);
+  const autoAttempted = useRef(false);
+
+  function releasePlayback() {
+    releaseRef.current?.();
+    releaseRef.current = null;
+    busyRef.current = false;
+    onBusyChange(false);
+  }
 
   function stopPlayback() {
     generation.current++;
@@ -56,7 +70,7 @@ export function QuestionPlayer({
       audio.currentTime = 0;
     }
 
-    busyRef.current = false;
+    releasePlayback();
   }
 
   function cleanup() {
@@ -85,9 +99,16 @@ export function QuestionPlayer({
 
     stopPlayback();
 
+    const release = coordinator.acquire("playback");
+
+    if (!release) return;
+
+    releaseRef.current = release;
+
     const current = generation.current;
 
     busyRef.current = true;
+    onBusyChange(true);
     setError("");
 
     try {
@@ -122,7 +143,7 @@ export function QuestionPlayer({
       audio.onended = () => {
         if (generation.current !== current) return;
 
-        busyRef.current = false;
+        releasePlayback();
         setStatus("ready");
       };
 
@@ -144,7 +165,7 @@ export function QuestionPlayer({
     } catch (err) {
       if (generation.current !== current) return;
 
-      busyRef.current = false;
+      releasePlayback();
 
       if (
         err instanceof DOMException &&
@@ -176,12 +197,22 @@ export function QuestionPlayer({
     setStatus("idle");
     setError("");
 
-    if (autoPlay && !disabled) {
-      void play();
-    }
+    autoAttempted.current = false;
 
     return () => cleanup();
   }, [interviewId, questionId, autoPlay]);
+
+  useEffect(() => {
+    if (
+      autoPlay &&
+      !disabled &&
+      !autoAttempted.current &&
+      !coordinator.current()
+    ) {
+      autoAttempted.current = true;
+      void play();
+    }
+  }, [interviewId, questionId, autoPlay, disabled]);
 
   useEffect(() => {
     if (disabled) {

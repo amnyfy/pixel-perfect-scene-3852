@@ -13,6 +13,10 @@ from threading import Lock
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from faster_whisper import WhisperModel
 from faster_whisper.audio import decode_audio
+from audio_validation import (
+    inspect_audio,
+    AudioValidationError,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("interview-audio")
@@ -144,12 +148,24 @@ def transcribe(file: UploadFile = File(...)):
                 detail="Audio recording is too short."
             )
 
+        try:
+            metrics = inspect_audio(
+                audio,
+                sample_rate=SAMPLE_RATE,
+            )
+        except AudioValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=str(exc),
+            )
+
         with inference_lock:
             segments, info = model.transcribe(
                 audio,
                 language="en",
                 beam_size=5,
-                vad_filter=True
+                vad_filter=True,
+                condition_on_previous_text=False
             )
 
             transcript = " ".join(
@@ -167,6 +183,11 @@ def transcribe(file: UploadFile = File(...)):
             "transcript": transcript,
             "language": info.language,
             "duration": round(duration, 2),
+            "audio_quality": {
+                "rms_dbfs": metrics.rms_dbfs,
+                "peak": metrics.peak,
+                "clipping_ratio": metrics.clipping_ratio,
+            },
             "processing_time": round(
                 time.perf_counter() - start, 2
             )

@@ -14,6 +14,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useAudioRecorder } from "@/hooks/use-audio-recorder";
+import type { AudioCoordinator } from "@/lib/audio-coordinator";
 
 import {
   audioService,
@@ -24,6 +25,7 @@ interface VoiceRecorderProps {
   interviewId: string;
   questionId: string;
   disabled?: boolean;
+  coordinator: AudioCoordinator;
   onTranscript: (text: string) => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -43,6 +45,7 @@ export function VoiceRecorder({
   interviewId,
   questionId,
   disabled = false,
+  coordinator,
   onTranscript,
   onBusyChange,
 }: VoiceRecorderProps) {
@@ -62,6 +65,12 @@ export function VoiceRecorder({
 
   const generation = useRef(0);
   const requestLock = useRef(false);
+  const releaseRef = useRef<(() => void) | null>(null);
+
+  function releaseOperation() {
+    releaseRef.current?.();
+    releaseRef.current = null;
+  }
 
   const busy =
     recorder.isRequesting ||
@@ -70,19 +79,56 @@ export function VoiceRecorder({
     transcribing;
 
   useEffect(() => {
+    if (!busy) {
+      releaseOperation();
+    }
+
     onBusyChange(busy);
   }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    if (!disabled) return;
+
+    if (recorder.isRequesting) {
+      recorder.reset();
+      releaseOperation();
+      onBusyChange(false);
+      setError("Recording interrupted. Restore interview security.");
+    } else if (recorder.isRecording) {
+      recorder.stop();
+      setError("Recording paused. Restore security before continuing.");
+    }
+
+    if (requestLock.current) {
+      generation.current++;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      requestLock.current = false;
+      setTranscribing(false);
+      releaseOperation();
+      onBusyChange(false);
+      setError("Transcription interrupted. Your recording can be retried.");
+    }
+  }, [disabled, recorder.status]);
 
   useEffect(() => {
     return () => {
       generation.current++;
       controllerRef.current?.abort();
       controllerRef.current = null;
+      releaseOperation();
+      onBusyChange(false);
     };
   }, []);
 
   async function startRecording() {
     if (disabled || busy || requestLock.current) return;
+
+    const release = coordinator.acquire("recording");
+
+    if (!release) return;
+
+    releaseRef.current = release;
 
     setError("");
     setTranscribed(false);
@@ -101,6 +147,7 @@ export function VoiceRecorder({
     requestLock.current = false;
 
     recorder.reset();
+    releaseOperation();
 
     setError("");
     setTranscribing(false);
@@ -118,6 +165,12 @@ export function VoiceRecorder({
     ) {
       return;
     }
+
+    const release = coordinator.acquire("transcription");
+
+    if (!release) return;
+
+    releaseRef.current = release;
 
     const current = ++generation.current;
 
@@ -179,6 +232,7 @@ export function VoiceRecorder({
       if (generation.current === current) {
         requestLock.current = false;
         controllerRef.current = null;
+        releaseOperation();
         setTranscribing(false);
         onBusyChange(false);
       }
@@ -313,7 +367,7 @@ export function VoiceRecorder({
             ) : (
               <>
                 <AudioLines className="size-4" />
-                Transcribe answer
+                {error ? "Retry transcription" : "Transcribe answer"}
               </>
             )}
           </Button>
