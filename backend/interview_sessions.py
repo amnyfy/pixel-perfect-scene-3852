@@ -1,3 +1,4 @@
+from interview_security import require_secure_environment
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -189,8 +190,7 @@ def get_session(
 
 @router.post(
     "/{interview_id}/start",
-    response_model=SessionResponse
-)
+    response_model=SessionResponse, dependencies=[Depends(require_secure_environment)])
 async def start_interview(
     interview_id: str,
     user: User = Depends(get_current_user),
@@ -215,12 +215,17 @@ async def start_interview(
 
     jd = interview.job_description
 
+    from main import restore_saved_interview_plan
+    restore_saved_interview_plan(
+        interview.job_description,
+        interview.jd_analysis,
+    )
+
     result = await question(
         AISession(
             jd=jd,
             history=[],
-            difficulty=interview.difficulty
-        )
+            difficulty=interview.difficulty, interview_type=interview.type)
     )
 
     db.refresh(interview, with_for_update=True)
@@ -248,8 +253,7 @@ async def start_interview(
 
 @router.post(
     "/{interview_id}/answer",
-    response_model=SessionResponse
-)
+    response_model=SessionResponse, dependencies=[Depends(require_secure_environment)])
 async def submit_answer(
     interview_id: str,
     data: AnswerRequest,
@@ -309,12 +313,17 @@ async def submit_answer(
     next_question = None
 
     if len(history) < TOTAL_QUESTIONS:
+        from main import restore_saved_interview_plan
+        restore_saved_interview_plan(
+            interview.job_description,
+            interview.jd_analysis,
+        )
+
         result = await question(
             AISession(
                 jd=interview.job_description,
                 history=history,
-                difficulty=interview.difficulty
-            )
+                difficulty=interview.difficulty, interview_type=interview.type)
         )
         next_question = result.question
 
@@ -352,8 +361,7 @@ async def submit_answer(
 
 @router.post(
     "/{interview_id}/complete",
-    response_model=SessionResponse
-)
+    response_model=SessionResponse, dependencies=[Depends(require_secure_environment)])
 async def complete_interview(
     interview_id: str,
     user: User = Depends(get_current_user),
@@ -378,6 +386,12 @@ async def complete_interview(
         raise HTTPException(
             422, "Answer all five questions first."
         )
+
+    from main import restore_saved_interview_plan
+    restore_saved_interview_plan(
+        interview.job_description,
+        interview.jd_analysis,
+    )
 
     result = await report(
         AISession(

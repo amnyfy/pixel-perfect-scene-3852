@@ -1,3 +1,8 @@
+import { useSecurityHeartbeat } from "@/hooks/use-security-heartbeat";
+import { ProctoringPrivacy } from "@/components/interview/proctoring-privacy";
+import { useInterviewSecurity } from "@/hooks/use-interview-security";
+import { SecurityPanel } from "@/components/interview/security-panel";
+import { CandidateCamera } from "@/components/interview/candidate-camera";
 import { InterviewTimer } from "@/components/interview/interview-timer";
 import { interviewService } from "@/services/interview-service";
 import { InterviewProgress } from "@/components/interview/interview-progress";
@@ -33,6 +38,11 @@ export const Route = createFileRoute("/interview/$interviewId")({
 
 function InterviewPage() {
   const { interviewId } = Route.useParams();
+
+  const [cameraActive, setCameraActive] = useState(false);
+
+  const [presencePassed, setPresencePassed] = useState(false);
+
   const { user, ready } = useAuth();
 
   const [timerDuration, setTimerDuration] = useState(0);
@@ -64,6 +74,30 @@ function InterviewPage() {
 
   const [session, setSession] =
     useState<InterviewSession | null>(null);
+
+  const security = useInterviewSecurity(
+    session?.status === "scheduled",
+    session?.status === "scheduled" &&
+      Boolean(session?.startedAt)
+  );
+
+  const heartbeat = useSecurityHeartbeat(
+    interviewId,
+    Boolean(
+      ready &&
+      user &&
+      session?.status === "scheduled" &&
+      session?.jd
+    ),
+    {
+      fullscreen: security.fullscreen,
+      visible: security.visible,
+      focused: security.focused,
+      camera_ready: cameraActive,
+    }
+  );
+
+
 
   const [restoring, setRestoring] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -220,17 +254,68 @@ function InterviewPage() {
   }
 
   async function startInterview() {
+    if (!security.ready) {
+      setError(
+        "Restore fullscreen and interview window focus to continue."
+      );
+      return;
+    }
+
+    if (!presencePassed) {
+      setError(
+        "Complete automated presence verification first."
+      );
+      return;
+    }
+
+    if (!cameraActive) {
+      setError(
+        "Camera access is required. Enable your camera to continue."
+      );
+      return;
+    }
+
+    if (!(await heartbeat.send())) {
+      setError(
+        "Security connection not ready. Restore camera and fullscreen, then retry."
+      );
+      return;
+    }
+
+
     await runAction(
       () => sessionService.start(interviewId)
     );
   }
 
   async function submitAnswer() {
+    if (!security.ready) {
+      setError(
+        "Restore fullscreen and interview window focus to continue."
+      );
+      return;
+    }
+
+    if (!cameraActive) {
+      setError(
+        "Camera access is required. Enable your camera to continue."
+      );
+      return;
+    }
+
     if (
       !currentQuestion ||
       !answer.trim() ||
       voiceBusyRef.current
     ) return;
+
+    if (!(await heartbeat.send())) {
+      setError(
+        "Security connection not ready. Restore camera and fullscreen, then retry."
+      );
+      return;
+    }
+
 
     await runAction(
       () => sessionService.answer(
@@ -243,6 +328,28 @@ function InterviewPage() {
   }
 
   async function finishInterview() {
+    if (!security.ready) {
+      setError(
+        "Restore fullscreen and interview window focus to continue."
+      );
+      return;
+    }
+
+    if (!cameraActive) {
+      setError(
+        "Camera access is required. Enable your camera to continue."
+      );
+      return;
+    }
+
+    if (!(await heartbeat.send())) {
+      setError(
+        "Security connection not ready. Restore camera and fullscreen, then retry."
+      );
+      return;
+    }
+
+
     await runAction(
       () => sessionService.complete(interviewId)
     );
@@ -447,7 +554,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full"
-                  disabled={loading}
+                  disabled={loading || !cameraActive || !presencePassed || !security.ready || !heartbeat.serverReady}
                   onClick={() => void startInterview()}
                 >
                   {loading
@@ -469,7 +576,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full"
-                  disabled={loading}
+                  disabled={loading || !cameraActive || !security.ready || !heartbeat.serverReady}
                   onClick={() => void finishInterview()}
                 >
                   {loading
@@ -501,7 +608,7 @@ function InterviewPage() {
                     <input
                       type="checkbox"
                       checked={autoNarrate}
-                      disabled={loading || voiceBusy}
+                      disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
                       onChange={(event) =>
                         setAutoNarrate(event.target.checked)
                       }
@@ -515,14 +622,14 @@ function InterviewPage() {
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
                   autoPlay={autoNarrate}
-                  disabled={loading || voiceBusy}
+                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
                 />
 
                 <VoiceRecorder
                   key={`recorder-${currentQuestion.id}`}
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
-                  disabled={loading || answer.length > 0}
+                  disabled={loading || !cameraActive || answer.length > 0 || !security.ready || !heartbeat.serverReady}
                   onTranscript={handleTranscript}
                   onBusyChange={handleVoiceBusy}
                 />
@@ -545,7 +652,7 @@ function InterviewPage() {
                   rows={7}
                   maxLength={4000}
                   value={answer}
-                  disabled={loading || voiceBusy}
+                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
                   placeholder="Type your answer or record your voice above..."
                   onChange={(event) => {
                     setAnswer(event.target.value);
@@ -558,7 +665,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full gap-2"
-                  disabled={loading || voiceBusy || !answer.trim()}
+                  disabled={loading || voiceBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady}
                   onClick={() => void submitAnswer()}
                 >
                   {loading ? (
@@ -590,6 +697,70 @@ function InterviewPage() {
             )}
           </>
         )}
+
+
+        {session &&
+          session.status === "scheduled" &&
+          session.jd && (
+            <div className="space-y-3">
+              {!cameraActive && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+                >
+                  <p className="font-semibold">Camera access required</p>
+                  <p className="mt-1">
+                    Interview controls require one visible face and
+                    an active camera.
+                  </p>
+                </div>
+              )}
+              <ProctoringPrivacy />
+
+              <div
+                role="status"
+                className="rounded-lg border p-3 text-sm"
+              >
+                <p className="font-semibold">
+                  Backend security connection
+                </p>
+
+                <p className={
+                  heartbeat.connected
+                    ? "text-green-600"
+                    : "text-amber-600"
+                }>
+                  {heartbeat.connected
+                    ? heartbeat.serverReady
+                      ? "Connected — security requirements accepted"
+                      : "Connected — waiting for security requirements"
+                    : "Connecting to security server..."}
+                </p>
+
+                {heartbeat.error && (
+                  <p className="mt-1 text-destructive">
+                    {heartbeat.error}
+                  </p>
+                )}
+              </div>
+
+              <SecurityPanel
+                security={security}
+                started={Boolean(session.startedAt)}
+              />
+
+              <CandidateCamera
+              key={interviewId}
+              interviewId={interviewId}
+              onCameraStatusChange={setCameraActive}
+              requireVerification={!session.startedAt}
+              onVerificationPassed={setPresencePassed}
+            />
+
+
+
+            </div>
+          )}
 
         {session && session.messages.length > 0 && (
           <section className="space-y-4 border border-border bg-card p-6">

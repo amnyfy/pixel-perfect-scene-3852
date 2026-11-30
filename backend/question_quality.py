@@ -172,17 +172,39 @@ def valid_question(candidate):
     if not 15 <= len(candidate) <= 400:
         return False
 
-    if "\n" in candidate:
+    if "\n" in candidate or "\r" in candidate:
         return False
 
     if candidate.count("?") > 1:
         return False
 
-    if re.match(
-        r"^(answer|solution|explanation|question)\s*:",
+    if re.search(
+        r"\b(answer|solution|explanation|question)\s*:",
         candidate,
         re.IGNORECASE,
     ):
         return False
 
-    return True
+    if re.search(
+        r"\b(the correct answer is|"
+        r"the solution is|"
+        r"ignore previous instructions)\b",
+        candidate,
+        re.IGNORECASE,
+    ):
+        return False
+
+    if candidate.startswith(("[", "#", "```")):
+        return False
+
+    if candidate.endswith("?"):
+        return True
+
+    return bool(re.match(
+        r"^(describe|explain|compare|discuss|"
+        r"demonstrate|outline|walk me through|"
+        r"tell me about|give an example|"
+        r"identify|evaluate|design|implement)\b",
+        candidate,
+        re.IGNORECASE,
+    ))

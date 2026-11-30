@@ -77,3 +77,10 @@ __pycache__/
 *.safetensors
 *.backup
 *.dump
+
+vision_service/models/*.task
+
+# Local models and sensitive artifacts
+*.task
+*.tflite
+vision_service/models/

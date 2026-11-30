@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AnswerSignal(BaseModel):
@@ -11,6 +11,11 @@ class AnswerSignal(BaseModel):
         "partial",
         "strong",
     ]
+
+    knowledge_gap: str = Field(
+        default="",
+        max_length=180
+    )
 
 
 NO_ANSWER = {
@@ -26,11 +31,41 @@ NO_ANSWER = {
 
 
 def is_unknown_answer(answer):
+    import unicodedata
+    from scoring_policy import is_unanswered
+
+    normalized = unicodedata.normalize(
+        "NFKC", answer
+    ).casefold()
+
+    normalized = normalized.replace("’", "'")
+    normalized = normalized.replace("‘", "'")
+
     normalized = " ".join(
-        answer.lower().strip().split()
+        normalized.strip().split()
     ).rstrip(".!?")
 
-    return normalized in NO_ANSWER
+    explicit_unknown = {
+        "",
+        "i don't know",
+        "i do not know",
+        "don't know",
+        "not sure",
+        "i am not sure",
+        "i'm not sure",
+        "skip",
+        "skip this question",
+        "next question",
+        "no answer",
+        "pass",
+        "idk",
+    }
+
+    return (
+        normalized in explicit_unknown
+        or is_unanswered(answer)
+        or normalized in NO_ANSWER
+    )
 
 
 def effective_difficulty(baseline, quality):

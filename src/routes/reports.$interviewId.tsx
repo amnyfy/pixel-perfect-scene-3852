@@ -1,3 +1,4 @@
+import { IntegrityReport } from "@/components/interview/integrity-report";
 import { AssessmentSummary } from "@/components/interview/assessment-summary";
 import { AssessmentScore } from "@/components/interview/assessment-score";
 import { useEffect, useState } from "react";
@@ -301,6 +302,8 @@ function ReportPage() {
           </>
         )}
       </div>
-    </AppShell>
+
+<IntegrityReport interviewId={interviewId} />
+</AppShell>
   );
 }
