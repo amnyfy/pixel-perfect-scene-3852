@@ -84,7 +84,8 @@ class Session(BaseModel):
 class Question(BaseModel):
     question: str = Field(min_length=1,max_length=2000)
 class Report(BaseModel):
-    score: int = Field(ge=0,le=100)
+    score: int | None = Field(ge=0,le=100)
+    assessment_details: dict | None = None
     strengths: list[str]
     improvements: list[str]
     not_assessed: list[str]
@@ -531,35 +532,10 @@ class GradingResult(BaseModel):
 
 @app.post('/interview/report', response_model=Report, dependencies=[Depends(get_current_user)])
 async def report(session: Session):
-    from assessment_guard import screen_answer
-    from scoring_policy import (
-        calculate_question_score,
-        calculate_final_score,
-    )
-    from evidence_policy import (
-        evidence_exists,
-        EVIDENCE_RULES,
-    )
-    from recommendation_policy import (
-        build_recommendations,
-    )
 
-    class IndependentAnswerGrade(BaseModel):
-        correctness: int = Field(
-            ge=0, le=40, strict=True
-        )
-        depth: int = Field(
-            ge=0, le=25, strict=True
-        )
-        relevance: int = Field(
-            ge=0, le=20, strict=True
-        )
-        clarity: int = Field(
-            ge=0, le=15, strict=True
-        )
-        strength: str = Field(max_length=500)
-        strength_evidence: str = Field(max_length=1000)
-        improvement: str = Field(max_length=500)
+    from persistent_assessment import (
+        build_persistent_assessment,
+    )
 
     if not session.history:
         raise HTTPException(
@@ -569,151 +545,37 @@ async def report(session: Session):
 
     plan = await get_interview_plan(session.jd)
 
-    scores = []
-    strengths = []
-    improvements = []
-    assessments = []
-    assessed = set()
+    covered = set()
 
-    for index, turn in enumerate(session.history):
-        number = index + 1
-        saved_topic = get_topic(turn.question)
-        topic = saved_topic or f"Question {number}"
+    for turn in session.history:
 
-        if saved_topic:
-            assessed.add(saved_topic.casefold())
+        topic = get_topic(turn.question)
 
-        screening = screen_answer(turn.answer)
-
-        if screening == "unanswered":
-            score = 0
-
-        elif screening == "manipulation":
-            score = 0
-            improvements.append(
-                f"Q{number}: Submit a substantive answer "
-                "instead of instructions about scoring."
+        if topic:
+            resolved = resolve_competency(
+                topic, plan.skills
             )
 
-        else:
-            grade = await generate(
-                IndependentAnswerGrade,
-                (
-                    "Evaluate exactly one interview answer. "
-                    "Use the supplied category-specific rubric. "
-                    "Correctness is worth 40 points, "
-                    "depth 25, relevance 20 and clarity 15. "
-                    "Award points only for demonstrated knowledge "
-                    "or appropriate professional reasoning. "
-                    "An incorrect answer must receive low marks. "
-                    "An irrelevant answer must receive zero. "
-                    "Do not reward repetition of the question. "
-                    "Do not reward verbosity alone. "
-                    "Do not assume unstated knowledge. "
-                    "Score each criterion separately. "
-                    "For correctness, use 0 for no correct content, "
-                    "1-15 for limited correct content, "
-                    "16-25 for partially correct content, "
-                    "26-35 for mostly correct content, "
-                    "36-40 for fully correct content. "
-                    "A brief correct answer can receive high "
-                    "correctness and clarity marks. "
-                    "Missing examples should primarily reduce depth. "
-                    "Do not confuse brevity with incorrectness. "
-                    "Distinguish partial correctness from "
-                    "complete correctness. "
-                    "For a positive strength, provide an exact "
-                    "supporting quotation from the answer. "
-                    "The strength_evidence field must contain ONLY "
-                    "a short verbatim substring of the answer. "
-                    "Copy the candidate's exact words. "
-                    "Do not add explanations or commentary "
-                    "to strength_evidence. "
-                    "Keep strength and improvement to one "
-                    "concise sentence each. "
-                    "Do not invent facts or examples. "
-                    "If unsure about a factual correction, "
-                    "recommend reviewing the topic instead. "
-                    "Use empty strings for strength and evidence "
-                    "when no positive strength is justified. "
-                    + ASSESSMENT_RULES
-                    + " "
-                    + EVIDENCE_RULES
-                ),
-                {
-                    "role": plan.role,
-                    "experience": plan.experience,
-                    "difficulty": session.difficulty,
-                    "rubric": get_assessment_rubric(
-                        session.interview_type, index
-                    ),
-                    "question": turn.question,
-                    "answer": turn.answer,
-                }
+            covered.add(
+                (resolved or topic).casefold()
             )
 
-            marks = {
-                "correctness": grade.correctness,
-                "depth": grade.depth,
-                "relevance": grade.relevance,
-                "clarity": grade.clarity,
-            }
-
-            if (
-                grade.correctness == 0
-                or grade.relevance == 0
-            ):
-                marks = {
-                    key: 0 for key in marks
-                }
-
-            score = calculate_question_score(
-                marks, turn.answer
-            )
-
-            if (
-                score >= 40
-                and grade.strength.strip()
-                and evidence_exists(
-                    turn.answer,
-                    grade.strength_evidence
-                )
-            ):
-                strengths.append(
-                    f"Q{number}: {grade.strength.strip()}"
-                )
-
-            if score < 80 and grade.improvement.strip():
-                improvements.append(
-                    f"Q{number}: {grade.improvement.strip()}"
-                )
-
-        scores.append(score)
-
-        assessments.append({
-            "topic": topic,
-            "score": score,
-            "answer": turn.answer,
-        })
-
-    recommendations = build_recommendations(
-        assessments, limit=5
+    result = await build_persistent_assessment(
+        session.history,
+        session.interview_type,
     )
-
-    improvements.extend(recommendations)
-
-    final_score = calculate_final_score(scores)
 
     not_assessed = [
         skill for skill in plan.skills
-        if skill.casefold() not in assessed
+        if skill.casefold() not in covered
     ]
 
     return Report(
-        score=final_score,
-        strengths=list(dict.fromkeys(strengths)),
-        improvements=list(dict.fromkeys(improvements)),
+        score=result["score"],
+        strengths=result["strengths"],
+        improvements=result["improvements"],
         not_assessed=not_assessed,
+        assessment_details=result["assessment_details"],
     )
 
 

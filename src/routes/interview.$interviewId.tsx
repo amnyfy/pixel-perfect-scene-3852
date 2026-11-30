@@ -1,3 +1,7 @@
+import { useInterviewRecovery } from "@/hooks/use-interview-recovery";
+import { RecoveryPanel } from "@/components/interview/recovery-panel";
+import { useSecurityEventDelivery } from "@/hooks/use-security-event-delivery";
+import { assessmentDisplay } from "@/lib/assessment-display";
 import { useSecurityHeartbeat } from "@/hooks/use-security-heartbeat";
 import { ProctoringPrivacy } from "@/components/interview/proctoring-privacy";
 import { useInterviewSecurity } from "@/hooks/use-interview-security";
@@ -75,10 +79,22 @@ function InterviewPage() {
   const [session, setSession] =
     useState<InterviewSession | null>(null);
 
+  const eventDelivery = useSecurityEventDelivery(
+    interviewId,
+    Boolean(
+      ready &&
+      user &&
+      session?.interviewId === interviewId &&
+      session?.status === "scheduled" &&
+      session?.startedAt
+    )
+  );
+
   const security = useInterviewSecurity(
     session?.status === "scheduled",
     session?.status === "scheduled" &&
-      Boolean(session?.startedAt)
+      Boolean(session?.startedAt),
+    eventDelivery.record
   );
 
   const heartbeat = useSecurityHeartbeat(
@@ -98,6 +114,22 @@ function InterviewPage() {
   );
 
 
+
+  const recovery = useInterviewRecovery({
+    active: Boolean(
+      ready &&
+      user &&
+      session?.interviewId === interviewId &&
+      session?.status === "scheduled" &&
+      session?.startedAt
+    ),
+    fullscreen: security.fullscreen,
+    visible: security.visible,
+    focused: security.focused,
+    cameraReady: cameraActive,
+    connected: heartbeat.connected,
+    serverReady: heartbeat.serverReady,
+  });
 
   const [restoring, setRestoring] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -195,6 +227,11 @@ function InterviewPage() {
 
   const completed = session?.status === "completed";
 
+  const assessment = assessmentDisplay(
+    session?.report?.score,
+    session?.report?.assessment_details
+  );
+
   async function runAction(
     action: () => Promise<InterviewSession>,
     clearAnswer = false
@@ -289,6 +326,13 @@ function InterviewPage() {
   }
 
   async function submitAnswer() {
+    if (recovery.paused) {
+      setError(
+        "Restore interview security requirements before continuing."
+      );
+      return;
+    }
+
     if (!security.ready) {
       setError(
         "Restore fullscreen and interview window focus to continue."
@@ -328,6 +372,13 @@ function InterviewPage() {
   }
 
   async function finishInterview() {
+    if (recovery.paused) {
+      setError(
+        "Restore interview security requirements before continuing."
+      );
+      return;
+    }
+
     if (!security.ready) {
       setError(
         "Restore fullscreen and interview window focus to continue."
@@ -350,6 +401,13 @@ function InterviewPage() {
     }
 
 
+    if (!(await eventDelivery.flush())) {
+      setError(
+        "Security observations are still being saved. Please retry."
+      );
+      return;
+    }
+
     await runAction(
       () => sessionService.complete(interviewId)
     );
@@ -363,6 +421,13 @@ function InterviewPage() {
       />
 
       <div className="mx-auto max-w-4xl space-y-6">
+
+        <RecoveryPanel
+          recovery={recovery}
+          onFullscreen={() =>
+            void security.enterFullscreen()
+          }
+        />
 
         {error && (
           <div
@@ -406,15 +471,15 @@ function InterviewPage() {
 
             <div className="border border-border bg-muted/30 p-6 text-center">
               <p className="text-sm text-muted-foreground">
-                AI assessment score
+                {assessment.label}
               </p>
 
               <p className="mt-2 text-5xl font-bold text-primary">
-                {session.report.score}/100
+                {assessment.value}
               </p>
 
               <p className="mt-3 text-xs text-muted-foreground">
-                Preliminary AI feedback, not a hiring decision.
+                {assessment.description}
               </p>
             </div>
 
@@ -554,7 +619,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full"
-                  disabled={loading || !cameraActive || !presencePassed || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || !cameraActive || !presencePassed || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onClick={() => void startInterview()}
                 >
                   {loading
@@ -576,7 +641,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full"
-                  disabled={loading || !cameraActive || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onClick={() => void finishInterview()}
                 >
                   {loading
@@ -608,7 +673,7 @@ function InterviewPage() {
                     <input
                       type="checkbox"
                       checked={autoNarrate}
-                      disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
+                      disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
                       onChange={(event) =>
                         setAutoNarrate(event.target.checked)
                       }
@@ -622,14 +687,14 @@ function InterviewPage() {
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
                   autoPlay={autoNarrate}
-                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
                 />
 
                 <VoiceRecorder
                   key={`recorder-${currentQuestion.id}`}
                   interviewId={interviewId}
                   questionId={currentQuestion.id}
-                  disabled={loading || !cameraActive || answer.length > 0 || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || !cameraActive || answer.length > 0 || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onTranscript={handleTranscript}
                   onBusyChange={handleVoiceBusy}
                 />
@@ -652,7 +717,7 @@ function InterviewPage() {
                   rows={7}
                   maxLength={4000}
                   value={answer}
-                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
                   placeholder="Type your answer or record your voice above..."
                   onChange={(event) => {
                     setAnswer(event.target.value);
@@ -665,7 +730,7 @@ function InterviewPage() {
 
                 <Button
                   className="w-full gap-2"
-                  disabled={loading || voiceBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady}
+                  disabled={loading || voiceBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onClick={() => void submitAnswer()}
                 >
                   {loading ? (
@@ -743,6 +808,36 @@ function InterviewPage() {
                   </p>
                 )}
               </div>
+
+              {(eventDelivery.pendingCount > 0 ||
+                eventDelivery.error ||
+                eventDelivery.overflow) && (
+                <div
+                  role="status"
+                  className="rounded-lg border p-3 text-sm"
+                >
+                  <p className="font-semibold">
+                    Security observation delivery
+                  </p>
+
+                  <p>
+                    Pending observations: {eventDelivery.pendingCount}
+                  </p>
+
+                  {eventDelivery.error && (
+                    <p className="text-amber-600">
+                      Delivery will retry automatically.
+                    </p>
+                  )}
+
+                  {eventDelivery.overflow && (
+                    <p className="text-destructive">
+                      Monitoring queue capacity exceeded.
+                      Some observations may not have been saved.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <SecurityPanel
                 security={security}

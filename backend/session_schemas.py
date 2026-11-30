@@ -32,7 +32,8 @@ class SavedMessage(BaseModel):
 
 
 class SavedReport(BaseModel):
-    score: int = Field(ge=0, le=100)
+    score: int | None = Field(ge=0, le=100)
+    assessment_details: dict | None = None
     strengths: list[str]
     improvements: list[str]
     not_assessed: list[str]

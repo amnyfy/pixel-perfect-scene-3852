@@ -114,7 +114,10 @@ export function useFaceMonitor(
             consecutive = 1;
           }
 
-          if (consecutive >= 2) {
+          if (
+            result.status !== "single_face" ||
+            consecutive >= 2
+          ) {
             setState({
               status: result.status,
               faceCount: result.face_count,

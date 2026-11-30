@@ -133,7 +133,11 @@ class AssessmentReport(Base):
         primary_key=True
     )
 
-    score: Mapped[int] = mapped_column(Integer)
+    score: Mapped[int | None] = mapped_column(Integer)
+
+    assessment_details: Mapped[dict | None] = mapped_column(
+        JSONB, nullable=True
+    )
 
     strengths: Mapped[list[str]] = mapped_column(
         JSONB, default=list

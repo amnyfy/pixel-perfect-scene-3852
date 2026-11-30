@@ -129,16 +129,53 @@ export function useSecurityHeartbeat(
       5000
     );
 
+    const reconnect = () => void tick();
+
+    window.addEventListener("online", reconnect);
+    window.addEventListener("focus", reconnect);
+
     return () => {
       generation.current += 1;
+
       window.clearInterval(interval);
+
+      window.removeEventListener(
+        "online", reconnect
+      );
+
+      window.removeEventListener(
+        "focus", reconnect
+      );
+
       controllerRef.current?.abort();
     };
   }, [enabled, interviewId, send]);
 
+  useEffect(() => {
+    if (!enabled) return;
+
+    setServerReady(false);
+
+    const timer = window.setTimeout(
+      () => void send(),
+      150
+    );
+
+    return () => window.clearTimeout(timer);
+
+  }, [
+    enabled,
+    snapshot.fullscreen,
+    snapshot.visible,
+    snapshot.focused,
+    snapshot.camera_ready,
+    send,
+  ]);
+
   return {
     connected,
-    serverReady,
+    serverReady: serverReady &&
+      Object.values(snapshot).every(Boolean),
     error,
     send,
   };

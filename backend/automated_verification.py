@@ -19,6 +19,12 @@ from sqlalchemy.orm import Session
 from auth import get_current_user
 from database import get_db
 from interviews import owned_interview
+from presence_policy import (
+    create_sequence,
+    valid_observation,
+    register_frame,
+    advance_challenge,
+)
 
 
 router = APIRouter(
@@ -78,9 +84,6 @@ def create_challenge(
 ):
     validate_interview(interview_id, user, db)
 
-    turns = ["image_left", "image_right"]
-
-    secrets.SystemRandom().shuffle(turns)
 
     key = (str(user.id), interview_id)
 
@@ -88,13 +91,8 @@ def create_challenge(
 
     state = {
         "id": secrets.token_urlsafe(24),
-        "sequence": [
-            "forward",
-            turns[0],
-            "forward",
-            turns[1],
-            "forward",
-        ],
+        "sequence": create_sequence(),
+        "frame_hashes": set(),
         "index": 0,
         "matches": 0,
         "expires": now + CHALLENGE_TTL,
@@ -167,8 +165,13 @@ def submit_sample(
                 detail="Please wait before the next frame.",
             )
 
-        state["busy"] = True
         state["last_sample"] = now
+
+        if not register_frame(state, data):
+            state["matches"] = 0
+            return public_state(state)
+
+        state["busy"] = True
 
     db.rollback()
 
@@ -195,7 +198,7 @@ def submit_sample(
                 detail="Movement service unavailable.",
             )
 
-        if not isinstance(result, dict):
+        if not valid_observation(result):
             raise HTTPException(
                 status_code=502,
                 detail="Invalid movement response.",
@@ -211,19 +214,7 @@ def submit_sample(
                     detail="Challenge expired or replaced.",
                 )
 
-            expected = state["sequence"][state["index"]]
-
-            if (
-                result.get("face_count") == 1
-                and result.get("movement") == expected
-            ):
-                state["matches"] += 1
-            else:
-                state["matches"] = 0
-
-            if state["matches"] >= 2:
-                state["index"] += 1
-                state["matches"] = 0
+            advance_challenge(state, result)
 
             if state["index"] == len(state["sequence"]):
                 state["expires"] = (

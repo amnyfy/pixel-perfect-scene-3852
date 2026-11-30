@@ -1,3 +1,4 @@
+import { formatSavedScore } from "@/lib/assessment-display";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { CalendarClock, CalendarDays, Check, CirclePlay, Clock3, FileText, Search, X } from "lucide-react";
@@ -152,7 +153,7 @@ function InterviewsPage() {
 
 function InterviewRow({ interview, onReschedule, onCancel }: { interview: Interview; onReschedule: () => void; onCancel: () => void }) {
   return <article className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-    <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-secondary-foreground">{interview.status === "completed" ? <Check className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{interview.role}</h2><Badge variant="outline" className={statusTone(interview.status)}>{statusLabel(interview.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{interview.type} · {interview.difficulty} · {interview.duration} min</p><p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" />{formatDateTime(interview.scheduledAt)}{interview.score !== undefined && <span className="ml-2 font-medium text-foreground">Score {interview.score}/100</span>}</p></div></div>
+    <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-secondary-foreground">{interview.status === "completed" ? <Check className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{interview.role}</h2><Badge variant="outline" className={statusTone(interview.status)}>{statusLabel(interview.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{interview.type} · {interview.difficulty} · {interview.duration} min</p><p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" />{formatDateTime(interview.scheduledAt)}{interview.status === "completed" && <span className="ml-2 font-medium text-foreground">{formatSavedScore(interview.score)}</span>}</p></div></div>
     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
       {interview.status === "scheduled" &&
         interview.startedAt && (

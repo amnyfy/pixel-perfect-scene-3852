@@ -217,12 +217,12 @@ export function AutomatedVerification({
   return (
     <section className="space-y-4 rounded-xl border p-5">
       <h3 className="font-semibold">
-        Automated candidate verification
+        Automated presence verification
       </h3>
 
       <p className="text-sm text-muted-foreground">
-        Complete the camera movement challenge.
-        No human approval is required.
+        Complete the randomized camera movement challenge.
+        This checks camera presence, not personal identity.
       </p>
 
       {!cameraReady ? (
@@ -265,7 +265,7 @@ export function AutomatedVerification({
         >
           {busy
             ? "Preparing..."
-            : "Start automated verification"}
+            : "Start presence verification"}
         </Button>
       )}
 

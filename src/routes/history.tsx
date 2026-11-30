@@ -1,3 +1,4 @@
+import { formatSavedScore } from "@/lib/assessment-display";
 import { ResponsiveTable } from "@/components/responsive-table";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -107,12 +108,12 @@ function HistoryPage() {
         icon={CalendarDays}
       />
       <HistoryStat
-        label="Average score"
+        label="Average legacy score"
         value={average === null ? "—" : `${average}/100`}
         icon={BarChart3}
       />
       <HistoryStat
-        label="Best score"
+        label="Best legacy score"
         value={best === null ? "—" : `${best}/100`}
         icon={BarChart3}
       />
@@ -136,9 +137,9 @@ function HistoryPage() {
       />
     </div>
 
-    <section className="mb-6 border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Score comparison</h2><p className="mt-1 text-xs text-muted-foreground">Saved assessment scores across completed sessions</p></div><Badge variant="outline">Saved assessments</Badge></div><div className="h-[250px] px-3 py-4 sm:px-5">{chartData.length === 0 ? (
+    <section className="mb-6 border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Score comparison</h2><p className="mt-1 text-xs text-muted-foreground">Legacy numerical scores only; provisional ranges excluded</p></div><Badge variant="outline">Saved assessments</Badge></div><div className="h-[250px] px-3 py-4 sm:px-5">{chartData.length === 0 ? (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Complete an interview to see your assessment scores.
+        No numerical assessment scores available.
       </div>
     ) : (
       <ResponsiveContainer width="100%" height="100%"><LineChart data={chartData} margin={{ top: 8, right: 12, left: -15, bottom: 0 }}><CartesianGrid stroke="var(--border)" strokeDasharray="4 4" vertical={false} /><XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><Tooltip contentStyle={{ border: "1px solid var(--border)", borderRadius: 6, background: "var(--card)", color: "var(--foreground)", fontSize: 12 }} formatter={(value) => [`${value}/100`, "Score"]} /><Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 4, fill: "var(--primary)", stroke: "var(--card)", strokeWidth: 2 }} /></LineChart></ResponsiveContainer>)}</div></section>
@@ -184,9 +185,7 @@ function HistoryPage() {
     {visible.length === 0 ? <div className="px-5 py-12 text-center text-sm text-muted-foreground">{completed.length === 0
       ? "No completed interviews yet. Complete your first AI interview to view your history."
       : "No completed sessions match those filters."}</div> : <ResponsiveTable label="Interview history">
-<table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{typeof item.score === "number"
-      ? `${item.score}/100`
-      : "—"}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table>
+<table className="w-full min-w-[680px] border-collapse text-left"><thead><tr className="border-b border-border text-[11px] font-medium text-muted-foreground"><th className="px-5 py-3">Interview</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Report</th></tr></thead><tbody>{visible.map((item) => <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/30"><td className="px-5 py-4"><p className="text-xs font-semibold">{item.role}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.difficulty} · {item.duration} min</p></td><td className="px-4 py-4 text-xs text-muted-foreground">{formatDate(item.scheduledAt)}</td><td className="px-4 py-4 text-xs">{item.type}</td><td className="px-4 py-4 text-xs font-semibold">{formatSavedScore(item.score)}</td><td className="px-4 py-4"><Badge variant="outline" className={statusTone(item.status)}>{statusLabel(item.status)}</Badge></td><td className="px-5 py-4 text-right"><Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-primary"><Link to="/reports/$interviewId" params={{ interviewId: item.id }}>View<ArrowUpRight className="size-3.5" /></Link></Button></td></tr>)}</tbody></table>
 </ResponsiveTable>}
     </section>
     </>)}

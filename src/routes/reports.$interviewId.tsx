@@ -1,3 +1,5 @@
+import { assessmentDisplay, isValidScore } from "@/lib/assessment-display";
+import { AssessmentDetailsPanel } from "@/components/interview/assessment-details";
 import { IntegrityReport } from "@/components/interview/integrity-report";
 import { AssessmentSummary } from "@/components/interview/assessment-summary";
 import { AssessmentScore } from "@/components/interview/assessment-score";
@@ -76,6 +78,11 @@ function ReportPage() {
   }, [interviewId, user, ready, reload]);
 
   const report = session?.report;
+
+  const display = assessmentDisplay(
+    report?.score,
+    report?.assessment_details
+  );
 
   return (
     <AppShell title="Assessment report">
@@ -172,11 +179,11 @@ function ReportPage() {
 
                 <div className="border border-border bg-muted/30 p-5">
                   <p className="text-sm text-muted-foreground">
-                    Overall score
+                    {display.label}
                   </p>
 
                   <p className="mt-2 text-4xl font-bold text-primary">
-                    {report.score}/100
+                    {display.value}
                   </p>
                 </div>
 
@@ -203,7 +210,22 @@ function ReportPage() {
 
               </div>
 
-              <AssessmentScore score={report.score} />
+              {report.assessment_details ? (
+                <AssessmentDetailsPanel
+                  details={report.assessment_details}
+                  questions={session.messages
+                    .filter((message) =>
+                      message.speaker === "interviewer"
+                    )
+                    .map((message) => message.text)}
+                />
+              ) : isValidScore(report.score) ? (
+                <AssessmentScore score={report.score} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Assessment score unavailable.
+                </p>
+              )}
 
               <AssessmentSummary
                 strengths={report.strengths}
@@ -297,7 +319,7 @@ function ReportPage() {
             </section>
 
             <p className="text-center text-sm text-muted-foreground">
-              This assessment is saved permanently to your account.
+              This assessment is saved to your account.
             </p>
           </>
         )}

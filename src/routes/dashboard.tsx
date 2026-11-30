@@ -1,3 +1,4 @@
+import { isValidScore, formatSavedScore } from "@/lib/assessment-display";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, AudioLines, BarChart3, CalendarDays, CheckCircle2, Clock3, Plus, Sparkles, Target, TrendingUp } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -36,8 +37,7 @@ function DashboardPage() {
 
   const scored = completed.filter(
     (interview) =>
-      typeof interview.score === "number" &&
-      Number.isFinite(interview.score)
+      isValidScore(interview.score)
   );
 
   const average = scored.length
@@ -80,16 +80,16 @@ function DashboardPage() {
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Interview statistics">
       <Metric icon={CheckCircle2} label="Interviews completed" value={completed.length.toString().padStart(2, "0")} detail="Practice sessions" tone="success" />
       <Metric icon={CalendarDays} label="Scheduled interviews" value={upcoming.length.toString().padStart(2, "0")} detail="Ready when you are" tone="info" />
-      <Metric icon={Target} label="Average assessment" value={average === null ? "—" : `${average}/100`} detail="Across completed sessions" tone="primary" />
-      <Metric icon={TrendingUp} label="Latest score" value={latestScore === undefined ? "—" : `${latestScore}/100`} detail="Most recent practice" tone="warning" />
+      <Metric icon={Target} label="Average legacy score" value={average === null ? "—" : `${average}/100`} detail={`Based on ${scored.length} numerical reports`} tone="primary" />
+      <Metric icon={TrendingUp} label="Latest legacy score" value={latestScore === undefined ? "—" : `${latestScore}/100`} detail="Most recent numerical report" tone="warning" />
     </section>
 
     <div className="mt-7 grid gap-5 xl:grid-cols-[1.35fr_0.9fr]">
       <section className="border border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Performance trend</h2><p className="mt-1 text-xs text-muted-foreground">Assessment scores across practice sessions</p></div><Badge variant="outline" className="gap-1.5"><TrendingUp className="size-3" />{direction}</Badge></div>
+        <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">Performance trend</h2><p className="mt-1 text-xs text-muted-foreground">Legacy numerical scores only; provisional ranges excluded</p></div><Badge variant="outline" className="gap-1.5"><TrendingUp className="size-3" />{direction}</Badge></div>
         <div className="h-[260px] px-3 pb-3 pt-5 sm:px-5">{trendData.length === 0 ? (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Complete an interview to see your performance trend.
+        No numerical assessment scores available.
       </div>
     ) : (
       <ResponsiveContainer width="100%" height="100%"><LineChart data={trendData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}><CartesianGrid stroke="var(--border)" strokeDasharray="4 4" vertical={false} /><XAxis dataKey="session" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickFormatter={(value) => `Session ${value}`} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} /><Tooltip contentStyle={{ border: "1px solid var(--border)", borderRadius: 6, background: "var(--card)", color: "var(--foreground)", fontSize: 12 }} formatter={(value) => [`${value}/100`, "Score"]} labelFormatter={(label) => `Session ${label}`} /><Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 4, fill: "var(--primary)", strokeWidth: 2, stroke: "var(--card)" }} activeDot={{ r: 6 }} /></LineChart></ResponsiveContainer>)}</div>
@@ -107,8 +107,12 @@ function DashboardPage() {
           value: completed.length,
         },
         {
-          name: "Graded assessments",
+          name: "Numerical assessments",
           value: scored.length,
+        },
+        {
+          name: "Completed without exact score",
+          value: completed.length - scored.length,
         },
         {
           name: "Cancelled interviews",
@@ -141,7 +145,7 @@ function DashboardPage() {
       </section>
       <section className="border border-border bg-card">
         <div className="border-b border-border px-5 py-4"><h2 className="text-sm font-semibold">Recent activity</h2><p className="mt-1 text-xs text-muted-foreground">A look back at your preparation</p></div>
-        <div className="divide-y divide-border">{completed.slice(0, 3).map((interview) => <Link key={interview.id} to="/reports/$interviewId" params={{ interviewId: interview.id }} className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-muted/40"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-md bg-success/10 text-success"><BarChart3 className="size-4" /></span><div><p className="text-xs font-semibold">{interview.role}</p><p className="mt-1 text-[11px] text-muted-foreground">Assessment report · {interview.score == null ? "Not graded" : `${interview.score}/100`}</p></div></div><span className="text-[11px] text-muted-foreground">{interview.score ?? "—"}</span></Link>)}<Link to="/history" className="flex items-center justify-between px-5 py-3 text-xs font-medium text-primary hover:bg-muted/40">Browse interview history<ArrowRight className="size-3.5" /></Link></div>
+        <div className="divide-y divide-border">{completed.slice(0, 3).map((interview) => <Link key={interview.id} to="/reports/$interviewId" params={{ interviewId: interview.id }} className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-muted/40"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-md bg-success/10 text-success"><BarChart3 className="size-4" /></span><div><p className="text-xs font-semibold">{interview.role}</p><p className="mt-1 text-[11px] text-muted-foreground">Assessment report · {formatSavedScore(interview.score)}</p></div></div><span className="text-[11px] text-muted-foreground">{isValidScore(interview.score) ? interview.score : "—"}</span></Link>)}<Link to="/history" className="flex items-center justify-between px-5 py-3 text-xs font-medium text-primary hover:bg-muted/40">Browse interview history<ArrowRight className="size-3.5" /></Link></div>
       </section>
     </div>
     </>)}

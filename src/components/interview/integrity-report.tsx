@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 
 import {
   ShieldCheck,
-  ShieldAlert,
   Layers,
   Monitor,
-  Minimize,
-  CameraOff,
+  WifiOff,
   RefreshCw,
   Clock,
 } from "lucide-react";
@@ -17,17 +15,16 @@ import {
   integrityService,
 } from "@/services/integrity-service";
 
+import {
+  observationSource,
+  sourceLabels,
+  integrityEventLabel,
+  summarizeIntegrity,
+} from "@/lib/integrity-policy";
+
 type ReportData = Awaited<
   ReturnType<typeof integrityService.get>
 >;
-
-const eventLabels: Record<string, string> = {
-  tab_hidden: "Interview tab hidden",
-  window_blur: "Interview window lost focus",
-  fullscreen_exit: "Fullscreen exited",
-  camera_not_ready: "Camera requirement interrupted",
-  security_restored: "Security environment restored",
-};
 
 export function IntegrityReport({
   interviewId,
@@ -51,55 +48,49 @@ export function IntegrityReport({
     integrityService
       .get(interviewId, controller.signal)
       .then(result => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted)
           setData(result);
-        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted)
           setError(
             "Unable to load interview integrity records."
           );
-        }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted)
           setLoading(false);
-        }
       });
 
     return () => controller.abort();
   }, [interviewId, revision]);
 
-  const counts = data?.summary.events ?? {};
+  const summary = summarizeIntegrity(
+    data?.summary.events ?? {}
+  );
 
   const metrics = [
     {
-      label: "Tab switches",
-      value: counts["tab_hidden"] ?? 0,
+      label: "Browser observations",
+      value: summary.browserObservations,
       icon: Layers,
     },
     {
-      label: "Focus losses",
-      value: counts["window_blur"] ?? 0,
+      label: "Heartbeat interruptions",
+      value: summary.heartbeatTransitions,
       icon: Monitor,
     },
     {
-      label: "Fullscreen exits",
-      value: counts["fullscreen_exit"] ?? 0,
-      icon: Minimize,
+      label: "Connection interruptions",
+      value: summary.connectionInterruptions,
+      icon: WifiOff,
     },
     {
-      label: "Camera interruptions",
-      value: counts["camera_not_ready"] ?? 0,
-      icon: CameraOff,
+      label: "Security restorations",
+      value: summary.securityRestorations,
+      icon: RefreshCw,
     },
   ];
-
-  const interruptions = metrics.reduce(
-    (total, metric) => total + metric.value,
-    0
-  );
 
   return (
     <section className="space-y-5 rounded-xl border bg-card p-5">
@@ -112,13 +103,13 @@ export function IntegrityReport({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Recorded security observations are separate
-        from your technical assessment.
+        Monitoring observations are reported separately
+        from your interview performance assessment.
       </p>
 
       {loading && (
-        <p className="text-sm text-muted-foreground">
-          Loading security records...
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading monitoring records...
         </p>
       )}
 
@@ -138,15 +129,22 @@ export function IntegrityReport({
         </div>
       )}
 
-      {data && !data.timeline.monitoring_observed && (
-        <div className="rounded-lg border p-4 text-sm">
-          No monitoring record is available for
-          this interview. Integrity cannot be assessed.
-        </div>
-      )}
-
-      {data && data.timeline.monitoring_observed && (
+      {data && (
         <>
+          <div className="rounded-lg border p-4">
+            <p className="font-medium">
+              {data.timeline.monitoring_observed
+                ? "Monitoring observations available"
+                : "Monitoring coverage not established"}
+            </p>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              {data.timeline.monitoring_observed
+                ? "Monitoring was observed during the interview. Continuous coverage is not guaranteed."
+                : "Available records do not establish active interview monitoring."}
+            </p>
+          </div>
+
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {metrics.map(metric => (
               <div
@@ -155,7 +153,7 @@ export function IntegrityReport({
               >
                 <metric.icon className="size-5 text-muted-foreground" />
 
-                <p className="text-2xl font-bold">
+                <p className="text-2xl font-bold tabular-nums">
                   {metric.value}
                 </p>
 
@@ -166,26 +164,22 @@ export function IntegrityReport({
             ))}
           </div>
 
-          <div className="flex items-start gap-3 rounded-lg border p-4">
-            {interruptions > 0 ? (
-              <ShieldAlert className="size-5 shrink-0 text-amber-600" />
-            ) : (
-              <ShieldCheck className="size-5 shrink-0 text-green-600" />
+          <div className="rounded-lg border p-4 text-sm">
+            <p className="font-medium">
+              {summary.totalObservations} recorded observations
+            </p>
+
+            <p className="mt-1 text-muted-foreground">
+              Counts represent recorded signals, not
+              unique incidents. Browser and heartbeat
+              observations may describe the same interruption.
+            </p>
+
+            {summary.otherObservations > 0 && (
+              <p className="mt-2 text-muted-foreground">
+                Other observations: {summary.otherObservations}
+              </p>
             )}
-
-            <div>
-              <p className="font-medium">
-                {interruptions > 0
-                  ? "Security interruptions recorded"
-                  : "No interruptions recorded"}
-              </p>
-
-              <p className="text-sm text-muted-foreground">
-                {interruptions} recorded interruption
-                signals. A single incident may produce
-                multiple signals.
-              </p>
-            </div>
           </div>
 
           <div className="space-y-3">
@@ -196,10 +190,11 @@ export function IntegrityReport({
             {data.timeline.events.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 No security events recorded.
+                This does not establish uninterrupted monitoring.
               </p>
             )}
 
-            <div className="max-h-80 space-y-2 overflow-y-auto">
+            <div className="max-h-96 space-y-2 overflow-y-auto">
               {data.timeline.events.map(event => (
                 <div
                   key={event.id}
@@ -207,14 +202,19 @@ export function IntegrityReport({
                 >
                   <Clock className="mt-1 size-4 shrink-0 text-muted-foreground" />
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium">
-                      {eventLabels[event.type] ??
-                        event.type.replaceAll("_", " ")}
+                      {integrityEventLabel(event.type)}
                     </p>
 
                     <p className="text-xs text-muted-foreground">
-                      {new Date(
+                      {sourceLabels[
+                        observationSource(event.type)
+                      ]}
+                    </p>
+
+                    <p className="text-xs text-muted-foreground">
+                      Recorded: {new Date(
                         event.timestamp
                       ).toLocaleString()}
                     </p>
@@ -225,20 +225,28 @@ export function IntegrityReport({
 
             {data.timeline.truncated && (
               <p className="text-xs text-muted-foreground">
-                Showing the most recent 200 of{" "}
-                {data.timeline.total_events} events.
+                Showing the most recent{" "}
+                {data.timeline.events.length} of{" "}
+                {data.timeline.total_events} observations.
               </p>
             )}
           </div>
         </>
       )}
 
-      <div className="border-t pt-4 text-xs text-muted-foreground">
-        Browser and camera observations do not establish
-        cheating or confirm personal identity.
-        Monitoring failures and legitimate interruptions
-        may affect these records. No technical assessment
-        marks are deducted automatically.
+      <div className="space-y-2 border-t pt-4 text-xs text-muted-foreground">
+        <p>
+          Browser observations depend on client-reported
+          information. Heartbeat observations are recorded
+          by the server but may also depend on client state.
+        </p>
+
+        <p>
+          These records do not establish cheating or
+          confirm personal identity. Legitimate interruptions
+          and technical failures may affect monitoring.
+          No assessment marks are deducted automatically.
+        </p>
       </div>
     </section>
   );

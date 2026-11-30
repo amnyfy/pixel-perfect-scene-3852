@@ -52,7 +52,8 @@ function readState(): SecurityState {
 
 export function useInterviewSecurity(
   enabled: boolean,
-  monitoring: boolean
+  monitoring: boolean,
+  onEvent?: (type: SecurityEventType) => void
 ) {
   const [state, setState] =
     useState<SecurityState>(readState);
@@ -66,6 +67,8 @@ export function useInterviewSecurity(
 
   const record = useCallback(
     (type: SecurityEventType) => {
+      onEvent?.(type);
+
       setEvents(current => [
         ...current,
         {
@@ -74,7 +77,7 @@ export function useInterviewSecurity(
         },
       ].slice(-500));
     },
-    []
+    [onEvent]
   );
 
   useEffect(() => {

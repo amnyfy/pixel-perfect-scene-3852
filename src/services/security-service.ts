@@ -12,7 +12,35 @@ export interface HeartbeatResponse {
   heartbeat_received: boolean;
 }
 
+export interface BrowserSecurityEvent {
+  event_id: string;
+  event_type:
+    | "tab_hidden"
+    | "window_blur"
+    | "fullscreen_exit";
+}
+
+export interface SecurityEventResponse {
+  accepted_event_ids: string[];
+  inserted: number;
+}
+
 export const securityService = {
+  sendEvents(
+    interviewId: string,
+    events: BrowserSecurityEvent[],
+    signal?: AbortSignal
+  ) {
+    return authenticatedRequest<SecurityEventResponse>(
+      `/interviews/${encodeURIComponent(interviewId)}/security/events`,
+      {
+        method: "POST",
+        body: JSON.stringify({ events }),
+        signal: signal ?? null,
+      }
+    );
+  },
+
   heartbeat(
     interviewId: string,
     snapshot: SecuritySnapshot,

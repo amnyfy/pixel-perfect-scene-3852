@@ -1,3 +1,4 @@
+import type { AssessmentDetails } from "@/types/assessment";
 import { getAccessToken } from "@/services/auth-service";
 const API_URL =
   import.meta.env["VITE_AI_API_URL"] ||
@@ -16,7 +17,8 @@ export interface InterviewTurn {
 }
 
 export interface InterviewReport {
-  score: number;
+  score: number | null;
+  assessment_details?: AssessmentDetails | null;
   strengths: string[];
   improvements: string[];
   not_assessed: string[];

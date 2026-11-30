@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from auth import get_current_user
 from interviews import owned_interview
+from face_observation_policy import face_observations
 
 
 router = APIRouter(
@@ -78,6 +79,11 @@ def detect_candidate(
             detail="Image exceeds 1 MB."
         )
 
+    observation_user_id = str(user.id)
+    face_observations.clear(
+        observation_user_id, interview_id
+    )
+
     db.rollback()
 
     try:
@@ -115,6 +121,12 @@ def detect_candidate(
             detail="Invalid vision response."
         )
 
+    if not isinstance(result, dict):
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid vision response."
+        )
+
     count = result.get("face_count")
     status = result.get("status")
 
@@ -133,6 +145,12 @@ def detect_candidate(
             status_code=502,
             detail="Invalid face detection result."
         )
+
+    face_observations.record(
+        observation_user_id,
+        interview_id,
+        status,
+    )
 
     return {
         "face_count": count,

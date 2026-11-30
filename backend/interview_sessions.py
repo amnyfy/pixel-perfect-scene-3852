@@ -112,7 +112,8 @@ def serialize_session(db, interview):
             score=report.score,
             strengths=report.strengths,
             improvements=report.improvements,
-            not_assessed=report.not_assessed
+            not_assessed=report.not_assessed,
+            assessment_details=report.assessment_details
         ) if report else None
     )
 
@@ -414,7 +415,8 @@ async def complete_interview(
         score=result.score,
         strengths=result.strengths,
         improvements=result.improvements,
-        not_assessed=result.not_assessed
+        not_assessed=result.not_assessed,
+        assessment_details=result.assessment_details
     )
 
     db.add(saved_report)
@@ -454,5 +456,6 @@ def get_report(
         score=report.score,
         strengths=report.strengths,
         improvements=report.improvements,
-        not_assessed=report.not_assessed
+        not_assessed=report.not_assessed,
+            assessment_details=report.assessment_details
     )
