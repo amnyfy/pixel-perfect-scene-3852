@@ -84,3 +84,5 @@ vision_service/models/*.task
 *.task
 *.tflite
 vision_service/models/
+
+*.bak
