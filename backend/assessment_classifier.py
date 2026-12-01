@@ -2,6 +2,8 @@ import json
 
 import httpx
 
+from ai_input_policy import build_assessment_messages
+
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -109,20 +111,12 @@ async def classify(
             "stream": False,
             "format": Classification.model_json_schema(),
             "keep_alive": "5m",
-            "messages": [
-                {
-                    "role": "system",
-                    "content": instruction,
-                },
-                {
-                    "role": "user",
-                    "content": json.dumps({
-                        "category": category,
-                        "question": question,
-                        "candidate_answer": answer,
-                    }),
-                },
-            ],
+            "messages": build_assessment_messages(
+                instruction,
+                question,
+                answer,
+                category,
+            ),
             "options": {
                 "temperature": 0,
                 "seed": 42,

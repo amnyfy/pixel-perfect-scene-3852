@@ -1,3 +1,5 @@
+from ai_instruction_guard import contains_instruction_override
+
 from typing import Literal
 
 import httpx
@@ -121,6 +123,11 @@ async def assess_answer(
     answer,
     category="Technical",
 ):
+
+    if contains_instruction_override(answer):
+        return make_assessment(
+            question, "manipulation"
+        )
 
     screening = screen_answer(answer)
 
