@@ -325,10 +325,38 @@ def get_topic(question):
     return match.group(1) if match else None
 
 
+
+async def resolve_interview_plan(jd, saved_analysis=None):
+    if saved_analysis is None:
+        return await get_interview_plan(jd)
+
+    try:
+        plan = Analysis.model_validate(saved_analysis)
+        plan = plan.model_copy(deep=True)
+        plan.skills = normalize_skills(plan.skills)
+    except (ValueError, TypeError):
+        raise HTTPException(
+            422, "Saved interview analysis is invalid."
+        )
+
+    if not plan.skills:
+        raise HTTPException(
+            422, "Saved interview analysis has no skills."
+        )
+
+    return plan
+
+
 @app.post('/interview/question', response_model=Question, dependencies=[Depends(get_current_user)])
 async def question(session: Session):
+    return await question_with_plan(session)
 
-    plan = await get_interview_plan(session.jd)
+
+async def question_with_plan(session: Session, saved_analysis=None):
+
+    plan = await resolve_interview_plan(
+        session.jd, saved_analysis
+    )
     skills = normalize_skills(plan.skills)
 
     index = len(session.history)
@@ -611,6 +639,10 @@ class GradingResult(BaseModel):
 
 @app.post('/interview/report', response_model=Report, dependencies=[Depends(get_current_user)])
 async def report(session: Session):
+    return await report_with_plan(session)
+
+
+async def report_with_plan(session: Session, saved_analysis=None):
 
     from persistent_assessment import (
         build_persistent_assessment,
@@ -622,7 +654,9 @@ async def report(session: Session):
             "At least one answered question is required."
         )
 
-    plan = await get_interview_plan(session.jd)
+    plan = await resolve_interview_plan(
+        session.jd, saved_analysis
+    )
 
     covered = set()
 

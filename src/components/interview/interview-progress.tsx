@@ -25,7 +25,7 @@ export function InterviewProgress({
 
   return (
     <section
-      className="rounded-xl border bg-card p-4 space-y-4"
+      className="exam-question-progress"
       aria-label="Interview progress"
     >
       <div className="flex items-center justify-between">
@@ -79,7 +79,7 @@ export function InterviewProgress({
                 }
               >
                 {done ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <CheckCircle2 className="h-4 w-4 text-success" />
                 ) : current ? (
                   <CircleDot className="h-4 w-4 text-primary" />
                 ) : (

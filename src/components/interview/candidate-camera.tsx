@@ -69,18 +69,18 @@ export function CandidateCamera({
   const requesting = status === "requesting";
 
   return (
-    <section className="space-y-4 border border-border bg-card p-5">
+    <section className="exam-camera-panel">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-semibold">
           <Camera className="size-5 text-primary" />
-          Candidate camera
+          Live camera
         </h2>
 
         <span
           role="status"
           className={
             active
-              ? "text-xs font-medium text-green-600"
+              ? "text-xs font-medium text-success"
               : "text-xs text-muted-foreground"
           }
         >
@@ -88,7 +88,7 @@ export function CandidateCamera({
         </span>
       </div>
 
-      <div className="relative aspect-video overflow-hidden rounded-md bg-black">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
         <video
           ref={videoRef}
           autoPlay

@@ -91,7 +91,38 @@ function ReportPage() {
         description="Review your interview performance and personalized AI feedback."
       />
 
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="assessment-workspace">
+
+        {report && (
+          <header className="assessment-cover">
+            <div className="assessment-cover-icon">
+              <Award className="size-7" />
+            </div>
+
+            <div className="min-w-0">
+              <p className="assessment-eyebrow">
+                INTERVIEWAI / PERFORMANCE REVIEW
+              </p>
+
+              <h2 className="assessment-cover-title">
+                Your interview assessment
+              </h2>
+
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Review your saved responses, assessment feedback
+                and opportunities for further practice.
+              </p>
+
+              <div className="assessment-cover-meta">
+                <span>
+                  {session?.questionsAnswered ?? 0} responses submitted
+                </span>
+                <span>AI-generated practice feedback</span>
+              </div>
+            </div>
+          </header>
+        )}
+
 
         <div className="flex flex-wrap justify-between gap-3 print:hidden">
           <Button variant="outline" asChild>
@@ -135,7 +166,7 @@ function ReportPage() {
             Interview unavailable.
           </section>
         ) : !report ? (
-          <section className="space-y-4 border border-border bg-card p-6">
+          <section className="assessment-section space-y-4">
             <h2 className="text-lg font-semibold">
               Assessment not available
             </h2>
@@ -236,8 +267,11 @@ function ReportPage() {
               />
 
               <p className="text-xs text-muted-foreground">
-                AI-generated practice feedback. Scores are not
-                validated hiring decisions.
+                AI-generated practice feedback is provisional and may
+                contain errors. Assessment ranges are not statistical
+                confidence intervals. Missing or uncertain assessments
+                must not be interpreted as zero scores. This report
+                is not a validated hiring decision.
               </p>
 
             </section>
@@ -264,7 +298,7 @@ function ReportPage() {
             ].map((section) => (
               <section
                 key={section.title}
-                className="space-y-4 border border-border bg-card p-6"
+                className="assessment-section space-y-4"
               >
                 <h2 className="flex items-center gap-2 text-lg font-semibold">
                   <section.icon
@@ -278,7 +312,7 @@ function ReportPage() {
                     {section.items.map((item, index) => (
                       <li
                         key={index}
-                        className="border border-border bg-muted/30 p-3 text-sm"
+                        className="assessment-feedback-item text-sm"
                       >
                         {item}
                       </li>
@@ -292,7 +326,7 @@ function ReportPage() {
               </section>
             ))}
 
-            <section className="space-y-4 border border-border bg-card p-6">
+            <section className="assessment-section space-y-4">
 
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <MessageSquare className="size-5" />
@@ -325,7 +359,25 @@ function ReportPage() {
         )}
       </div>
 
-<IntegrityReport interviewId={interviewId} />
+<div className="assessment-integrity">
+        <div className="assessment-integrity-heading">
+          <p className="assessment-eyebrow">
+            SESSION MONITORING
+          </p>
+
+          <h2 className="text-xl font-semibold">
+            Interview integrity observations
+          </h2>
+
+          <p className="text-sm text-muted-foreground">
+            Environment and connection observations are separate
+            from interview performance. They do not establish
+            cheating or verify a candidate's legal identity.
+          </p>
+        </div>
+
+        <IntegrityReport interviewId={interviewId} />
+      </div>
 </AppShell>
   );
 }

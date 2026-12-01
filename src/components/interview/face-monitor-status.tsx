@@ -35,13 +35,13 @@ export function FaceMonitorStatus({
     <div
       role="status"
       className={
-        "flex items-center gap-3 rounded-md border p-3 text-sm " +
+        "flex items-center gap-2 rounded-lg border p-2.5 text-xs " +
         (
           valid
-            ? "border-green-500/30 bg-green-500/10 text-green-600"
+            ? "border-green-500/30 bg-green-500/10 text-success"
             : checking
               ? "border-border bg-muted"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-600"
+              : "border-amber-500/30 bg-amber-500/10 text-warning"
         )
       }
     >

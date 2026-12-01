@@ -31,7 +31,7 @@ export function InterviewTimer({
 
   return (
     <section
-      className="rounded-xl border bg-card p-4 space-y-3"
+      className="exam-timer-panel"
       aria-label="Interview timer"
     >
       <div className="flex items-center gap-2">
@@ -48,7 +48,7 @@ export function InterviewTimer({
             Elapsed time
           </p>
 
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="text-xl font-semibold tabular-nums">
             {formatInterviewTime(
               timer.elapsedSeconds
             )}
@@ -63,11 +63,11 @@ export function InterviewTimer({
 
             <p
               className={
-                "text-2xl font-semibold tabular-nums " +
+                "text-xl font-semibold tabular-nums " +
                 (timer.expired
-                  ? "text-red-600"
+                  ? "text-destructive"
                   : timer.warning
-                    ? "text-amber-600"
+                    ? "text-warning"
                     : "")
               }
             >
@@ -107,7 +107,7 @@ export function InterviewTimer({
       {timer.warning && (
         <div
           role="status"
-          className="flex gap-2 text-sm text-amber-600"
+          className="flex gap-2 text-sm text-warning"
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
 
@@ -118,7 +118,7 @@ export function InterviewTimer({
       {timer.expired && (
         <div
           role="status"
-          className="flex gap-2 text-sm text-red-600"
+          className="flex gap-2 text-sm text-destructive"
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
 

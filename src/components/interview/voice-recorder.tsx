@@ -388,7 +388,7 @@ export function VoiceRecorder({
   }
 
   return (
-    <div className="space-y-4 border border-border bg-muted/20 p-4">
+    <div className="exam-voice-panel">
 
       <div className="flex items-center gap-2">
         <Mic className="size-5 text-primary" />
@@ -405,7 +405,7 @@ export function VoiceRecorder({
 
       <div
         role="status"
-        className="rounded-lg border bg-background p-4"
+        className="rounded-xl border bg-background p-3"
       >
         <div className="flex items-center gap-3">
           {recorder.isRecording ? (
@@ -442,7 +442,12 @@ export function VoiceRecorder({
         </p>
       </div>
 
-      <VoiceGuidance />
+      <details className="exam-disclosure">
+        <summary>Voice recording instructions</summary>
+        <div className="pt-2">
+          <VoiceGuidance />
+        </div>
+      </details>
       {recorder.isRecording && (
         <div className="space-y-3 border border-destructive/30 bg-destructive/5 p-4">
 

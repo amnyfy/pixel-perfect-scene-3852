@@ -198,7 +198,7 @@ async def start_interview(
     db: Session = Depends(get_db)
 ):
     from main import Session as AISession
-    from main import question
+    from main import question_with_plan
 
     interview = owned_interview(
         interview_id, user, db
@@ -216,18 +216,13 @@ async def start_interview(
 
     jd = interview.job_description
 
-    from main import restore_saved_interview_plan
-    restore_saved_interview_plan(
-        interview.job_description,
-        interview.jd_analysis,
-    )
 
-    result = await question(
+    result = await question_with_plan(
         AISession(
             jd=jd,
             history=[],
             difficulty=interview.difficulty, interview_type=interview.type)
-    )
+    , saved_analysis=interview.jd_analysis)
 
     db.refresh(interview, with_for_update=True)
     require_scheduled(interview)
@@ -262,7 +257,7 @@ async def submit_answer(
     db: Session = Depends(get_db)
 ):
     from main import Session as AISession
-    from main import question, Turn
+    from main import question_with_plan, Turn
 
     interview = owned_interview(
         interview_id, user, db
@@ -314,18 +309,13 @@ async def submit_answer(
     next_question = None
 
     if len(history) < TOTAL_QUESTIONS:
-        from main import restore_saved_interview_plan
-        restore_saved_interview_plan(
-            interview.job_description,
-            interview.jd_analysis,
-        )
 
-        result = await question(
+        result = await question_with_plan(
             AISession(
                 jd=interview.job_description,
                 history=history,
                 difficulty=interview.difficulty, interview_type=interview.type)
-        )
+        , saved_analysis=interview.jd_analysis)
         next_question = result.question
 
     db.refresh(interview, with_for_update=True)
@@ -369,7 +359,7 @@ async def complete_interview(
     db: Session = Depends(get_db)
 ):
     from main import Session as AISession
-    from main import report
+    from main import report_with_plan
 
     interview = owned_interview(
         interview_id, user, db
@@ -388,20 +378,15 @@ async def complete_interview(
             422, "Answer all five questions first."
         )
 
-    from main import restore_saved_interview_plan
-    restore_saved_interview_plan(
-        interview.job_description,
-        interview.jd_analysis,
-    )
 
-    result = await report(
+    result = await report_with_plan(
         AISession(
             jd=interview.job_description,
             history=history,
             difficulty=interview.difficulty,
             interview_type=interview.type
         )
-    )
+    , saved_analysis=interview.jd_analysis)
 
     db.refresh(interview, with_for_update=True)
 

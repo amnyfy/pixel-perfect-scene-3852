@@ -41,12 +41,12 @@ export function SecurityPanel({
   ];
 
   return (
-    <section className="space-y-4 rounded-xl border p-5">
+    <section className="exam-security-panel">
       <div className="flex items-center gap-2">
         {security.ready ? (
-          <ShieldCheck className="size-5 text-green-600" />
+          <ShieldCheck className="size-5 text-success" />
         ) : (
-          <ShieldAlert className="size-5 text-amber-600" />
+          <ShieldAlert className="size-5 text-warning" />
         )}
 
         <h3 className="font-semibold">
@@ -64,7 +64,7 @@ export function SecurityPanel({
         {checks.map(check => (
           <div
             key={check.label}
-            className="flex items-center justify-between rounded-lg border p-3"
+            className="flex items-center justify-between rounded-lg border px-3 py-2"
           >
             <div className="flex items-center gap-2">
               <check.icon className="size-4" />
@@ -76,8 +76,8 @@ export function SecurityPanel({
             <span
               className={
                 check.passed
-                  ? "text-sm text-green-600"
-                  : "text-sm text-amber-600"
+                  ? "text-sm text-success"
+                  : "text-sm text-warning"
               }
             >
               {check.passed ? "Active" : "Required"}
@@ -97,13 +97,13 @@ export function SecurityPanel({
       )}
 
       {security.ready ? (
-        <div className="rounded-lg bg-green-500/10 p-3 text-sm text-green-600">
+        <div className="rounded-lg bg-green-500/10 p-3 text-sm text-success">
           Browser security requirements satisfied.
         </div>
       ) : (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-600"
+          className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-warning"
         >
           <AlertTriangle className="size-5 shrink-0" />
 
@@ -140,7 +140,7 @@ export function SecurityPanel({
           ].map(item => (
             <div
               key={item.label}
-              className="rounded-lg border p-3 text-center"
+              className="rounded-lg border p-2 text-center"
             >
               <p className="text-xl font-bold">
                 {item.value}

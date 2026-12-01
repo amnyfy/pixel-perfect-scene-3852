@@ -1,3 +1,4 @@
+import { AIInterviewer } from "@/components/interview/ai-interviewer";
 import { useInterviewRecovery } from "@/hooks/use-interview-recovery";
 import { RecoveryPanel } from "@/components/interview/recovery-panel";
 import { useSecurityEventDelivery } from "@/hooks/use-security-event-delivery";
@@ -26,7 +27,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 
-import { AppShell, PageTitle } from "@/components/app-shell";
+import { ExamRoomShell } from "@/components/interview/exam-room-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -423,13 +424,18 @@ function InterviewPage() {
   }
 
   return (
-    <AppShell title="Live AI interview">
-      <PageTitle
-        title="Live AI interview"
-        description="Practice with your AI interviewer using voice or text."
-      />
-
-      <div className="mx-auto max-w-4xl space-y-6">
+    <ExamRoomShell
+      active={Boolean(session?.status === "scheduled" && session?.jd)}
+      secure={Boolean(
+        cameraActive &&
+        security.ready &&
+        heartbeat.serverReady &&
+        !recovery.paused &&
+        (session?.startedAt || presencePassed)
+      )}
+    >
+      <div className="exam-room-grid">
+        <div className="exam-main-column">
 
         <RecoveryPanel
           recovery={recovery}
@@ -580,8 +586,7 @@ function InterviewPage() {
           </section>
         ) : (
           <>
-            <section className="space-y-4 border border-border bg-card p-6">
-
+            <section className="exam-progress-panel">
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">
                   Interview progress
@@ -606,7 +611,12 @@ function InterviewPage() {
                 answered={answered}
                 total={total}
               />
-              <InterviewGuidance />
+              <details className="exam-disclosure">
+                <summary>Interview instructions</summary>
+                <div className="pt-3">
+                  <InterviewGuidance />
+                </div>
+              </details>
 
               <p className="text-xs text-muted-foreground">
                 Your submitted answers are saved automatically.
@@ -660,19 +670,21 @@ function InterviewPage() {
 
               </section>
             ) : currentQuestion ? (
-              <section className="space-y-5 border border-border bg-card p-6">
+              <section className="exam-question-panel">
 
-                <h2 className="flex items-center gap-2 font-semibold">
-                  <Bot className="size-6 text-primary" />
-                  AI Interviewer
-                </h2>
+                <AIInterviewer
+                  speaking={playbackBusy}
+                  voiceBusy={voiceBusy}
+                  processing={loading}
+                  paused={recovery.paused}
+                  questionNumber={answered + 1}
+                  totalQuestions={total}
+                />
 
-                <div className="border border-border bg-muted/30 p-4">
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    Question {answered + 1} of {total}
-                  </p>
+                <div className="exam-question-text">
 
-                  <p className="font-medium">
+
+                  <p className="text-lg font-medium leading-relaxed">
                     {currentQuestion.text}
                   </p>
                 </div>
@@ -728,16 +740,17 @@ function InterviewPage() {
                   htmlFor="candidate-answer"
                   className="text-sm font-medium"
                 >
-                  Your answer
+                  Your response
                 </label>
 
                 <Textarea
                   id="candidate-answer"
-                  rows={7}
+                  rows={4}
                   maxLength={4000}
                   value={answer}
                   disabled={loading || voiceBusy || !cameraActive || !security.ready || !heartbeat.serverReady || recovery.paused}
-                  placeholder="Type your answer or record your voice above..."
+                  className="min-h-24 resize-y"
+                  placeholder="Type your answer or hold SPACE to speak..."
                   onChange={(event) => {
                     setAnswer(event.target.value);
                   }}
@@ -748,7 +761,7 @@ function InterviewPage() {
                 </p>
 
                 <Button
-                  className="w-full gap-2"
+                  className="w-full gap-2 rounded-xl py-5"
                   disabled={loading || voiceBusy || playbackBusy || !cameraActive || !answer.trim() || !security.ready || !heartbeat.serverReady || recovery.paused}
                   onClick={() => void submitAnswer()}
                 >
@@ -783,10 +796,21 @@ function InterviewPage() {
         )}
 
 
-        {session &&
-          session.status === "scheduled" &&
-          session.jd && (
-            <div className="space-y-3">
+        </div>
+
+        <aside className="exam-monitor-column">
+          {session &&
+            session.status === "scheduled" &&
+            session.jd && (
+            <div className="exam-monitor-stack">
+              <CandidateCamera
+              key={interviewId}
+              interviewId={interviewId}
+              onCameraStatusChange={setCameraActive}
+              requireVerification={!session.startedAt}
+              onVerificationPassed={setPresencePassed}
+            />
+
               {!cameraActive && (
                 <div
                   role="alert"
@@ -799,7 +823,12 @@ function InterviewPage() {
                   </p>
                 </div>
               )}
-              <ProctoringPrivacy />
+              <details className="exam-disclosure">
+                <summary>Camera and privacy information</summary>
+                <div className="pt-3">
+                  <ProctoringPrivacy />
+                </div>
+              </details>
 
               <div
                 role="status"
@@ -863,13 +892,7 @@ function InterviewPage() {
                 started={Boolean(session.startedAt)}
               />
 
-              <CandidateCamera
-              key={interviewId}
-              interviewId={interviewId}
-              onCameraStatusChange={setCameraActive}
-              requireVerification={!session.startedAt}
-              onVerificationPassed={setPresencePassed}
-            />
+
 
 
 
@@ -877,12 +900,14 @@ function InterviewPage() {
           )}
 
         {session && session.messages.length > 0 && (
-          <section className="space-y-4 border border-border bg-card p-6">
-
-            <h2 className="flex items-center gap-2 font-semibold">
-              <MessageSquare className="size-5" />
-              Interview transcript
-            </h2>
+          <details className="exam-disclosure">
+            <summary>
+              <span className="inline-flex items-center gap-2">
+                <MessageSquare className="size-4" />
+                Interview transcript
+              </span>
+            </summary>
+            <div className="exam-transcript space-y-3 pt-3">
 
             {session.messages.map((message) => (
               <div
@@ -901,10 +926,11 @@ function InterviewPage() {
               </div>
             ))}
 
-          </section>
+          </div>
+          </details>
         )}
-
+        </aside>
       </div>
-    </AppShell>
+    </ExamRoomShell>
   );
 }

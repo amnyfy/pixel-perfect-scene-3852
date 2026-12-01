@@ -153,14 +153,86 @@ function PreparationPage() {
         }
       />
 
-      <div className="mx-auto max-w-4xl space-y-6">
-        <section className="space-y-5 border border-border bg-card p-6">
+      <div className="preparation-workspace">
+
+        <div className="preparation-steps"
+             aria-label="Interview preparation progress">
+
+          {[
+            {
+              number: 1,
+              title: "Configure",
+              description: "Interview scheduled",
+              complete: status === "scheduled"
+                || status === "completed",
+            },
+            {
+              number: 2,
+              title: "Personalize",
+              description: "Job description analysis",
+              complete: Boolean(analysis),
+            },
+            {
+              number: 3,
+              title: "Interview",
+              description: "AI practice session",
+              complete: status === "completed",
+            },
+          ].map((step) => (
+            <div
+              key={step.number}
+              className="preparation-step"
+              data-complete={step.complete}
+            >
+              <span className="preparation-step-number">
+                {step.complete
+                  ? <CheckCircle2 className="size-5" />
+                  : step.number}
+              </span>
+
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">
+                  {step.title}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {step.description}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {restoring && (
+          <div
+            role="status"
+            className="preparation-notice"
+          >
+            <Loader2 className="size-4 animate-spin" />
+            Restoring your saved interview preparation...
+          </div>
+        )}
+
+        {!restoring && started && status === "scheduled" && (
+          <div className="preparation-notice">
+            This interview has already started.
+            Your saved preparation cannot be edited.
+          </div>
+        )}
+
+        {!restoring && status === "completed" && (
+          <div className="preparation-notice">
+            This interview is completed.
+            You can review its assessment report.
+          </div>
+        )}
+
+        <section className="preparation-card space-y-5">
           <h2 className="flex items-center gap-2 font-semibold">
             <FileText className="size-5 text-primary" />
             Job description
           </h2>
 
-          <div className="space-y-3 border border-dashed border-border p-6 text-center">
+          <div className="preparation-upload space-y-3 text-center">
             <UploadCloud className="mx-auto size-9 text-primary" />
 
             <p className="text-sm font-medium">
@@ -179,10 +251,17 @@ function PreparationPage() {
 
             <p className="text-xs text-muted-foreground">
               PDF, DOCX or TXT · Maximum 5 MB
+              <span className="mt-1 block">
+                Text-based documents only. Scanned PDFs are not supported.
+              </span>
             </p>
 
             {extracting && (
-              <p className="text-sm">Extracting document...</p>
+              <p role="status"
+                 className="flex items-center justify-center gap-2 text-sm">
+                <Loader2 className="size-4 animate-spin" />
+                Extracting document...
+              </p>
             )}
 
             {fileName && (
@@ -253,7 +332,7 @@ function PreparationPage() {
         </section>
 
         {analysis && (
-          <section className="space-y-6 border border-border bg-card p-6">
+          <section className="preparation-card space-y-6">
             <h2 className="flex items-center gap-2 font-semibold">
               <CheckCircle2 className="size-5 text-success" />
               AI analysis completed
@@ -307,17 +386,37 @@ function PreparationPage() {
 
             <div className="border border-border bg-muted/30 p-4 text-sm">
               <p className="mb-4">
-                Your interview preparation is ready.
-                Start your personalized AI interview.
+                {status === "completed"
+                  ? "Your interview assessment is available."
+                  : started
+                    ? "Continue your saved interview session."
+                    : "Your preparation is saved. Continue to the interview room for the required environment checks."}
               </p>
-              <Button asChild className="w-full">
-                <Link
-                  to="/interview/$interviewId"
-                  params={{ interviewId }}
-                >
-                  Start AI interview
-                </Link>
-              </Button>
+              {status === "completed" ? (
+                <Button asChild className="w-full">
+                  <Link
+                    to="/reports/$interviewId"
+                    params={{ interviewId }}
+                  >
+                    View assessment report
+                  </Link>
+                </Button>
+              ) : status === "scheduled" ? (
+                <Button asChild className="w-full">
+                  <Link
+                    to="/interview/$interviewId"
+                    params={{ interviewId }}
+                  >
+                    {started
+                      ? "Resume interview"
+                      : "Continue to interview room"}
+                  </Link>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  This interview is no longer available to start.
+                </p>
+              )}
             </div>
           </section>
         )}

@@ -193,5 +193,5 @@ function HistoryPage() {
 }
 
 function HistoryStat({ label, value, icon: Icon }: { label: string; value: string; icon: typeof CalendarDays }) {
-  return <div className="flex items-center gap-3 border border-border bg-card p-4"><span className="grid size-10 place-items-center rounded-md bg-secondary text-secondary-foreground"><Icon className="size-[18px]" /></span><div><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div></div>;
+  return <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"><span className="grid size-10 place-items-center rounded-md bg-secondary text-secondary-foreground"><Icon className="size-[18px]" /></span><div><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div></div>;
 }

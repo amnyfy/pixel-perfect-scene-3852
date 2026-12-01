@@ -215,7 +215,7 @@ export function AutomatedVerification({
   }, [passed, onPassed]);
 
   return (
-    <section className="space-y-4 rounded-xl border p-5">
+    <section className="space-y-3 rounded-xl border p-3">
       <h3 className="font-semibold">
         Automated presence verification
       </h3>
@@ -226,11 +226,11 @@ export function AutomatedVerification({
       </p>
 
       {!cameraReady ? (
-        <p className="text-sm text-amber-600">
+        <p className="text-sm text-warning">
           Keep one face visible in the camera.
         </p>
       ) : passed ? (
-        <p className="rounded-md bg-green-500/10 p-3 text-green-600">
+        <p className="rounded-md bg-green-500/10 p-3 text-success">
           Presence verification completed.
         </p>
       ) : challenge ? (

@@ -23,7 +23,10 @@ engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
     pool_size=5,
-    max_overflow=5
+    max_overflow=5,
+    pool_timeout=10,
+    pool_recycle=1800,
+    connect_args={"connect_timeout": 5}
 )
 
 SessionLocal = sessionmaker(
@@ -42,5 +45,8 @@ def get_db():
 
     try:
         yield db
+    except BaseException:
+        db.rollback()
+        raise
     finally:
         db.close()
