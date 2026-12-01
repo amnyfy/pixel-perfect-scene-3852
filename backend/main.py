@@ -22,6 +22,9 @@ from request_limits import RequestSizeMiddleware
 
 app.add_middleware(RequestSizeMiddleware)
 
+from response_privacy import ResponsePrivacyMiddleware
+app.add_middleware(ResponsePrivacyMiddleware)
+
 app.add_middleware(RateLimitMiddleware)
 
 from cors_config import ALLOWED_ORIGINS
@@ -165,21 +168,85 @@ from auth import get_current_user
 
 @app.post('/jd/extract', dependencies=[Depends(get_current_user)])
 async def extract(file: UploadFile=File(...)):
-    raw=await file.read(5*1024*1024+1)
-    if len(raw)>5*1024*1024: raise HTTPException(413,'Maximum file size is 5 MB')
-    name=(file.filename or '').lower()
+    from document_upload_policy import (
+        validate_document,
+        validate_text,
+        DocumentValidationError,
+        MAX_PDF_PAGES,
+        MAX_FILE_SIZE,
+    )
+    from starlette.concurrency import run_in_threadpool
+
     try:
-        if name.endswith('.pdf'):
-            reader=PdfReader(io.BytesIO(raw)); text='\n'.join(p.extract_text() or '' for p in reader.pages[:50])
-        elif name.endswith('.docx'):
-            text='\n'.join(p.text for p in Document(io.BytesIO(raw)).paragraphs)
-        elif name.endswith('.txt'): text=raw.decode('utf-8')
-        else: raise HTTPException(415,'Use PDF, DOCX or TXT')
-    except HTTPException: raise
-    except Exception as exc: raise HTTPException(422,'Unable to read document') from exc
-    text=text.strip()
-    if not 20<=len(text)<=20000: raise HTTPException(422,'Use 20–20000 characters of readable text; scanned PDFs are unsupported')
-    return {'text':text}
+        raw = await file.read(MAX_FILE_SIZE + 1)
+    finally:
+        await file.close()
+
+    if len(raw) > MAX_FILE_SIZE:
+        raise HTTPException(
+            413, "Maximum file size is 5 MB"
+        )
+
+    name = (file.filename or "").lower()
+
+    if not name.endswith((".pdf", ".docx", ".txt")):
+        raise HTTPException(
+            415, "Use PDF, DOCX or TXT"
+        )
+
+    def parse_document():
+        validate_document(raw, name)
+
+        if name.endswith(".pdf"):
+            reader = PdfReader(io.BytesIO(raw))
+
+            if reader.is_encrypted:
+                raise DocumentValidationError(
+                    "Encrypted PDFs are unsupported."
+                )
+
+            if len(reader.pages) > MAX_PDF_PAGES:
+                raise DocumentValidationError(
+                    "PDF must contain at most 50 pages."
+                )
+
+            result = "\n".join(
+                page.extract_text() or ""
+                for page in reader.pages
+            )
+
+        elif name.endswith(".docx"):
+            result = "\n".join(
+                paragraph.text
+                for paragraph in
+                Document(io.BytesIO(raw)).paragraphs
+            )
+
+        else:
+            result = raw.decode("utf-8-sig")
+
+        return validate_text(result).strip()
+
+    try:
+        text = await run_in_threadpool(parse_document)
+
+    except DocumentValidationError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            422, "Unable to read document"
+        ) from exc
+
+    if not 20 <= len(text) <= 20000:
+        raise HTTPException(
+            422,
+            "Use 20–20000 characters of readable text; "
+            "scanned PDFs are unsupported"
+        )
+
+    return {"text": text}
+
 @app.post('/jd/analyze',response_model=Analysis, dependencies=[Depends(get_current_user)])
 async def analyze(jd: JD):
     return await generate(Analysis,'Extract only requirements supported by the job description. Use unknown for missing experience or role.',jd.model_dump())

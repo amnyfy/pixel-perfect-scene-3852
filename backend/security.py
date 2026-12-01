@@ -42,14 +42,75 @@ def create_access_token(user_id: str) -> str:
     )
 
 
-def decode_access_token(token: str) -> str:
-    payload = jwt.decode(
-        token,
-        SECRET_KEY,
-        algorithms=[ALGORITHM],
-        issuer="interview-ai",
-        audience="interview-ai-api",
-        options={"require": ["sub", "iat", "exp"]}
-    )
+MAX_TOKEN_LENGTH = 4096
 
-    return payload["sub"]
+
+def decode_access_token(token: str) -> str:
+    if (
+        not isinstance(token, str)
+        or not token
+        or len(token) > MAX_TOKEN_LENGTH
+        or not token.isascii()
+        or token.count(".") != 2
+    ):
+        raise jwt.InvalidTokenError(
+            "Invalid token format."
+        )
+
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+            issuer="interview-ai",
+            audience="interview-ai-api",
+            options={
+                "require": [
+                    "sub", "iat", "exp",
+                    "iss", "aud"
+                ],
+                "strict_aud": True,
+            },
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise jwt.InvalidTokenError(
+            "Invalid token claims."
+        ) from exc
+
+    subject = payload["sub"]
+
+    if (
+        not isinstance(subject, str)
+        or not subject
+        or len(subject) > 36
+        or subject != subject.strip()
+        or not subject.isascii()
+        or not all(
+            char.isalnum() or char in "-_"
+            for char in subject
+        )
+    ):
+        raise jwt.InvalidTokenError(
+            "Invalid token subject."
+        )
+
+    issued_at = payload["iat"]
+    expires_at = payload["exp"]
+
+    if (
+        type(issued_at) is not int
+        or type(expires_at) is not int
+        or issued_at < 0
+        or expires_at <= issued_at
+    ):
+        raise jwt.InvalidTokenError(
+            "Invalid token timestamps."
+        )
+
+    if "nbf" in payload:
+        if type(payload["nbf"]) is not int:
+            raise jwt.InvalidTokenError(
+                "Invalid activation timestamp."
+            )
+
+    return subject

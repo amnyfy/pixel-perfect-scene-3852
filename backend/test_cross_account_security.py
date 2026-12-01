@@ -244,6 +244,103 @@ check(
     404,
 )
 
+
+print("\n===== ADVANCED PROCTORING ISOLATION =====\n")
+
+for label, owner_path, attacker in [
+    ("B accessing A", path_a, b),
+    ("A accessing B", path_b, a),
+]:
+    check(
+        f"{label}: camera detection rejected",
+        client.post(
+            f"{owner_path}/vision/detect",
+            headers=attacker,
+            files={
+                "file": (
+                    "test.jpg",
+                    b"synthetic-frame",
+                    "image/jpeg",
+                )
+            },
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: presence challenge rejected",
+        client.post(
+            f"{owner_path}/verification/challenge",
+            headers=attacker,
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: presence sample rejected",
+        client.post(
+            f"{owner_path}/verification/sample",
+            headers=attacker,
+            data={"challenge_id": "synthetic-challenge"},
+            files={
+                "file": (
+                    "test.jpg",
+                    b"synthetic-frame",
+                    "image/jpeg",
+                )
+            },
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: heartbeat rejected",
+        client.post(
+            f"{owner_path}/security/heartbeat",
+            headers=attacker,
+            json={
+                "fullscreen": True,
+                "visible": True,
+                "focused": True,
+                "camera_ready": True,
+            },
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: security event rejected",
+        client.post(
+            f"{owner_path}/security/events",
+            headers=attacker,
+            json={
+                "events": [{
+                    "event_id": str(uuid.uuid4()),
+                    "event_type": "tab_hidden",
+                }]
+            },
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: security summary rejected",
+        client.get(
+            f"{owner_path}/security/summary",
+            headers=attacker,
+        ),
+        404,
+    )
+
+    check(
+        f"{label}: security timeline rejected",
+        client.get(
+            f"{owner_path}/security/timeline",
+            headers=attacker,
+        ),
+        404,
+    )
+
 print("\n===== INTERVIEW LIST ISOLATION =====\n")
 
 for label, headers, own_id, other_id in [

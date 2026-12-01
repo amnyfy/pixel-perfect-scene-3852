@@ -3,8 +3,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
+import os
+
+# Configure OpenCV before importing its consumers.
+os.environ["OPENCV_IO_MAX_IMAGE_WIDTH"] = "1920"
+os.environ["OPENCV_IO_MAX_IMAGE_HEIGHT"] = "1080"
+os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = "2073600"
+
 from face_detector import FaceDetector
 from movement_detector import MovementDetector
+import cv2
 
 
 MAX_IMAGE_SIZE = 1024 * 1024
@@ -85,6 +93,21 @@ def read_image(file: UploadFile) -> bytes:
             detail="Image exceeds 1 MB.",
         )
 
+    if file.content_type == "image/jpeg":
+        valid_signature = data.startswith(
+            bytes.fromhex("ffd8ff")
+        )
+    else:
+        valid_signature = data.startswith(
+            bytes.fromhex("89504e470d0a1a0a")
+        )
+
+    if not valid_signature:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid image signature.",
+        )
+
     return data
 
 
@@ -114,10 +137,10 @@ def detect_faces(file: UploadFile = File(...)):
             ),
         }
 
-    except ValueError as error:
+    except (ValueError, cv2.error) as error:
         raise HTTPException(
             status_code=422,
-            detail=str(error),
+            detail="Invalid or unsupported image.",
         )
 
     result["processing_time_ms"] = round(
@@ -143,10 +166,10 @@ def detect_movement(file: UploadFile = File(...)):
     try:
         result = movement_detector.detect(data)
 
-    except ValueError as error:
+    except (ValueError, cv2.error) as error:
         raise HTTPException(
             status_code=422,
-            detail=str(error),
+            detail="Invalid or unsupported image.",
         )
 
     result["processing_time_ms"] = round(
