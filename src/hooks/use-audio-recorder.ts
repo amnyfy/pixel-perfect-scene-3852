@@ -117,7 +117,14 @@ export function useAudioRecorder() {
   function stop() {
     const recorder = recorderRef.current;
 
-    if (!recorder || recorder.state !== "recording") {
+    if (!recorder) {
+      if (busyRef.current) {
+        reset();
+      }
+      return;
+    }
+
+    if (recorder.state !== "recording") {
       return;
     }
 
@@ -125,6 +132,7 @@ export function useAudioRecorder() {
     setStatus("stopping");
 
     recorder.stop();
+    releaseMicrophone();
   }
 
   function reset() {

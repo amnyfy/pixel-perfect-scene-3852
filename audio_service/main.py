@@ -8,11 +8,15 @@ import logging
 
 from pathlib import Path
 from contextlib import asynccontextmanager
-from threading import Lock
+from threading import Lock, BoundedSemaphore
 
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from faster_whisper import WhisperModel
-from faster_whisper.audio import decode_audio
+from bounded_decoder import (
+    decode_bounded,
+    AudioDurationExceeded,
+)
+from transcription_policy import transcription_options
 from audio_validation import (
     inspect_audio,
     AudioValidationError,
@@ -36,6 +40,8 @@ ALLOWED_EXTENSIONS = {
 
 model = None
 inference_lock = Lock()
+transcription_slots = BoundedSemaphore(2)
+TRANSCRIPTION_OPTIONS = transcription_options()
 
 
 @asynccontextmanager
@@ -76,6 +82,9 @@ def health():
         "model": MODEL_NAME,
         "device": DEVICE,
         "compute_type": COMPUTE_TYPE,
+        "transcription_profile": os.getenv(
+            "WHISPER_PROFILE", "current"
+        ),
         "model_loaded": model is not None,
         "tts_loaded": voice_loaded()
     }
@@ -112,6 +121,13 @@ def transcribe(file: UploadFile = File(...)):
             detail="Audio file exceeds 10 MB."
         )
 
+    if not transcription_slots.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503,
+            detail="Audio service is busy. Please retry.",
+            headers={"Retry-After": "3"},
+        )
+
     start = time.perf_counter()
     temp_path = None
 
@@ -124,9 +140,15 @@ def transcribe(file: UploadFile = File(...)):
             temp_path = temp.name
 
         try:
-            audio = decode_audio(
+            audio = decode_bounded(
                 temp_path,
-                sampling_rate=SAMPLE_RATE
+                sample_rate=SAMPLE_RATE,
+                max_duration=MAX_DURATION,
+            )
+        except AudioDurationExceeded as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=str(exc),
             )
         except Exception:
             raise HTTPException(
@@ -162,10 +184,7 @@ def transcribe(file: UploadFile = File(...)):
         with inference_lock:
             segments, info = model.transcribe(
                 audio,
-                language="en",
-                beam_size=5,
-                vad_filter=True,
-                condition_on_previous_text=False
+                **TRANSCRIPTION_OPTIONS
             )
 
             transcript = " ".join(
@@ -205,8 +224,11 @@ def transcribe(file: UploadFile = File(...)):
         )
 
     finally:
-        if temp_path:
-            Path(temp_path).unlink(missing_ok=True)
+        try:
+            if temp_path:
+                Path(temp_path).unlink(missing_ok=True)
+        finally:
+            transcription_slots.release()
 
 
 app.include_router(tts_router)

@@ -9,7 +9,6 @@ PRONUNCIATIONS = {
     "APIs": "A P I's",
     "API": "A P I",
     "SQL": "S Q L",
-    "PostgreSQL": "Postgres Q L",
     "JSON": "Jason",
     "HTML": "H T M L",
     "CSS": "C S S",

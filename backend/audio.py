@@ -142,6 +142,13 @@ def transcribe_answer(
             "Audio service unavailable. You can type your answer."
         )
 
+    if response.status_code == 503:
+        raise HTTPException(
+            503,
+            "Audio service is busy or unavailable. Please retry.",
+            headers={"Retry-After": "3"},
+        )
+
     if response.status_code in (400, 413, 415, 422):
         try:
             detail = response.json().get("detail")

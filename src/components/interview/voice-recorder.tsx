@@ -1,6 +1,10 @@
 import { VoiceGuidance } from "@/components/interview/voice-guidance";
 import { RecordingIndicator } from "@/components/interview/recording-indicator";
 import { useEffect, useRef, useState } from "react";
+import {
+  isPushToTalkKey,
+  isInteractiveTarget,
+} from "@/lib/push-to-talk-policy";
 
 import {
   Mic,
@@ -65,6 +69,8 @@ export function VoiceRecorder({
 
   const generation = useRef(0);
   const requestLock = useRef(false);
+  const spaceHeld = useRef(false);
+  const autoTranscribe = useRef(false);
   const releaseRef = useRef<(() => void) | null>(null);
 
   function releaseOperation() {
@@ -88,6 +94,9 @@ export function VoiceRecorder({
 
   useEffect(() => {
     if (!disabled) return;
+
+    spaceHeld.current = false;
+    autoTranscribe.current = false;
 
     if (recorder.isRequesting) {
       recorder.reset();
@@ -122,7 +131,13 @@ export function VoiceRecorder({
   }, []);
 
   async function startRecording() {
-    if (disabled || busy || requestLock.current) return;
+    if (
+      disabled ||
+      busy ||
+      requestLock.current ||
+      recorder.recording ||
+      !recorder.supported
+    ) return;
 
     const release = coordinator.acquire("recording");
 
@@ -139,6 +154,8 @@ export function VoiceRecorder({
   }
 
   function discardRecording() {
+    spaceHeld.current = false;
+    autoTranscribe.current = false;
     generation.current++;
 
     controllerRef.current?.abort();
@@ -239,6 +256,116 @@ export function VoiceRecorder({
     }
   }
 
+  useEffect(() => {
+    function keyDown(event: KeyboardEvent) {
+      if (
+        disabled ||
+        busy ||
+        recorder.recording ||
+        !recorder.supported ||
+        spaceHeld.current ||
+        coordinator.current() !== null ||
+        !isPushToTalkKey(event) ||
+        isInteractiveTarget(event.target) ||
+        document.visibilityState !== "visible" ||
+        !document.hasFocus()
+      ) return;
+
+      event.preventDefault();
+
+      spaceHeld.current = true;
+      autoTranscribe.current = true;
+
+      void startRecording();
+    }
+
+    function keyUp(event: KeyboardEvent) {
+      if (
+        event.code !== "Space" ||
+        !spaceHeld.current
+      ) return;
+
+      event.preventDefault();
+
+      spaceHeld.current = false;
+      recorder.stop();
+    }
+
+    function interrupt() {
+      const operation = coordinator.current();
+
+      spaceHeld.current = false;
+      autoTranscribe.current = false;
+
+      if (operation === "recording") {
+        recorder.stop();
+      }
+    }
+
+    function visibilityChanged() {
+      if (document.hidden) interrupt();
+    }
+
+    function fullscreenChanged() {
+      if (!document.fullscreenElement) interrupt();
+    }
+
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", interrupt);
+
+    document.addEventListener(
+      "visibilitychange", visibilityChanged
+    );
+
+    document.addEventListener(
+      "fullscreenchange", fullscreenChanged
+    );
+
+    return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", interrupt);
+
+      document.removeEventListener(
+        "visibilitychange", visibilityChanged
+      );
+
+      document.removeEventListener(
+        "fullscreenchange", fullscreenChanged
+      );
+    };
+  });
+
+  useEffect(() => {
+    if (
+      recorder.status === "error" ||
+      recorder.status === "idle"
+    ) {
+      spaceHeld.current = false;
+      autoTranscribe.current = false;
+      return;
+    }
+
+    if (
+      autoTranscribe.current &&
+      recorder.status === "recorded" &&
+      recorder.recording &&
+      !disabled &&
+      !busy &&
+      coordinator.current() === null
+    ) {
+      autoTranscribe.current = false;
+      spaceHeld.current = false;
+      void transcribeRecording();
+    }
+  }, [
+    recorder.status,
+    recorder.recording,
+    disabled,
+    busy,
+  ]);
+
   const displayError = error || recorder.error;
 
   if (!recorder.supported) {
@@ -275,6 +402,45 @@ export function VoiceRecorder({
         Record your answer and convert it into text
         using local AI speech recognition.
       </p>
+
+      <div
+        role="status"
+        className="rounded-lg border bg-background p-4"
+      >
+        <div className="flex items-center gap-3">
+          {recorder.isRecording ? (
+            <Mic className="size-6 text-destructive" />
+          ) : (
+            <MicOff className="size-6 text-muted-foreground" />
+          )}
+
+          <div>
+            <p className="font-semibold">
+              {recorder.isRecording
+                ? "Microphone ON"
+                : recorder.isRequesting
+                  ? "Waiting for microphone permission"
+                  : recorder.isStopping
+                    ? "Finishing recording"
+                    : "Microphone OFF"}
+            </p>
+
+            <p className="text-xs text-muted-foreground">
+              {transcribing
+                ? "Transcribing your answer..."
+                : disabled
+                  ? "Voice controls temporarily unavailable"
+                  : "Hold SPACE to speak. Release to transcribe."}
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-3 text-xs text-muted-foreground">
+          Click outside the answer field before using
+          the keyboard shortcut. Manual recording
+          controls remain available below.
+        </p>
+      </div>
 
       <VoiceGuidance />
       {recorder.isRecording && (

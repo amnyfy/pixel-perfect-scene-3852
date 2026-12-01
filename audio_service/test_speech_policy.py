@@ -26,7 +26,7 @@ class SpeechPolicyTests(unittest.TestCase):
     def test_postgresql(self):
         self.assertEqual(
             prepare_spoken_text("Explain PostgreSQL."),
-            "Explain Postgres Q L.",
+            "Explain PostgreSQL.",
         )
 
     def test_sql(self):
