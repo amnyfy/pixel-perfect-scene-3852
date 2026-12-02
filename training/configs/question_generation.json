@@ -1,0 +1,22 @@
+{
+  "task": "question_generation",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "seed": 42,
+  "max_length": 1024,
+  "epochs": 2,
+  "learning_rate": 0.0001,
+  "batch_size": 1,
+  "gradient_accumulation_steps": 8,
+  "lora_rank": 16,
+  "lora_alpha": 32,
+  "lora_dropout": 0.05,
+  "quantization": "4bit",
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj"
+  ],
+  "minimum_training_examples": 100,
+  "minimum_validation_examples": 20
+}

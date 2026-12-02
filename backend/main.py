@@ -753,3 +753,9 @@ def restore_saved_interview_plan(jd, saved_analysis):
 
     while len(analysis_cache) > 32:
         analysis_cache.popitem(last=False)
+
+
+# Optional model improvement consent
+from training_consent import router as training_consent_router
+
+app.include_router(training_consent_router)

@@ -86,3 +86,18 @@ vision_service/models/*.task
 vision_service/models/
 
 *.bak
+
+# InterviewAI local training artifacts
+training/.venv/
+training/datasets/
+training/checkpoints/
+training/outputs/
+training/model_cache/
+training/runs/
+*.gguf
+
+# Local model registry state
+training/registry/
+
+# Local training job state and artifacts
+training/jobs/
