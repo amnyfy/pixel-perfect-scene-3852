@@ -723,6 +723,13 @@ from identity import router as identity_router
 
 app.include_router(identity_router)
 
+from candidate_enrollment import (
+    router as candidate_enrollment_router
+)
+
+app.include_router(candidate_enrollment_router)
+
+
 
 from automated_verification import router as verification_router
 

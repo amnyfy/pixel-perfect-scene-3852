@@ -178,3 +178,9 @@ def detect_movement(file: UploadFile = File(...)):
     )
 
     return result
+
+
+# Experimental passive camera readiness endpoints.
+from passive_routes import router as passive_router
+
+app.include_router(passive_router)
