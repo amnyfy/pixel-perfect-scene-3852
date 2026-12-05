@@ -729,6 +729,18 @@ from candidate_enrollment import (
 
 app.include_router(candidate_enrollment_router)
 
+from passive_verification import (
+    router as passive_verification_router
+)
+
+app.include_router(passive_verification_router)
+
+from passkey_api import router as passkey_router
+
+app.include_router(passkey_router)
+
+
+
 
 
 from automated_verification import router as verification_router

@@ -1,3 +1,4 @@
+from passive_session_policy import passive_sessions
 """Authenticated candidate enrollment consent API."""
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -116,6 +117,12 @@ def withdraw_consent(
     )
 
     db.commit()
+
+    from passkey_api import invalidate_grants
+
+    invalidate_grants(user.id)
+
+    passive_sessions.clear_user(user.id)
 
     return {
         "status": "withdrawn",

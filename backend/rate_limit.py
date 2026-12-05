@@ -21,14 +21,43 @@ RULES = {
     "report": 5,
     "transcribe": 15,
     "speech": 30,
+    "passive_camera": 60,
+    "passkey_register": 5,
+    "passkey_authenticate": 15,
+
     "general": 120,
 }
 
 
 def get_operation(method, path):
+
+    if method.upper() == "POST":
+        normalized = path.rstrip("/")
+
+        if normalized in (
+            "/api/passkeys/register/options",
+            "/api/passkeys/register/verify",
+        ):
+            return "passkey_register"
+
+        if (
+            normalized.startswith("/api/interviews/")
+            and normalized.endswith((
+                "/passkey/options",
+                "/passkey/verify",
+            ))
+        ):
+            return "passkey_authenticate"
+
     path = path.rstrip("/")
 
     if method == "POST":
+        if re.fullmatch(
+            r"/api/interviews/[^/]+/verification/passive/observe",
+            path,
+        ):
+            return "passive_camera"
+
         exact_routes = {
             "/api/auth/register": "register",
             "/api/auth/login": "login",

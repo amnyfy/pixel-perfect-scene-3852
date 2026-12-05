@@ -1,3 +1,4 @@
+from passive_session_policy import passive_sessions
 from datetime import datetime, timezone
 from interview_schemas import InterviewReschedule
 from fastapi import (
@@ -150,6 +151,14 @@ def cancel_interview(
     interview.status = "cancelled"
 
     db.commit()
+
+    from passkey_api import invalidate_grants
+
+    invalidate_grants(user.id, interview_id)
+
+    passive_sessions.clear(
+        user.id, interview_id
+    )
     db.refresh(interview)
 
     return serialize(interview)
@@ -187,6 +196,14 @@ def reschedule_interview(
     interview.scheduled_at = data.scheduledAt
 
     db.commit()
+
+    from passkey_api import invalidate_grants
+
+    invalidate_grants(user.id, interview_id)
+
+    passive_sessions.clear(
+        user.id, interview_id
+    )
     db.refresh(interview)
 
     return serialize(interview)

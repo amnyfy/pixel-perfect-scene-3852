@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse
 MIB = 1024 * 1024
 
 DEFAULT_LIMIT = 1 * MIB
+PASSIVE_IMAGE_BODY_LIMIT = MIB + 64 * 1024
 JD_UPLOAD_LIMIT = 6 * MIB
 AUDIO_UPLOAD_LIMIT = 11 * MIB
 
@@ -17,6 +18,12 @@ MAX_CONCURRENT_BODY_READERS = 8
 
 def get_body_limit(path):
     path = path.rstrip("/")
+
+    if re.fullmatch(
+        r"/api/interviews/[^/]+/verification/passive/observe",
+        path,
+    ):
+        return PASSIVE_IMAGE_BODY_LIMIT
 
     if path == "/jd/extract":
         return JD_UPLOAD_LIMIT
